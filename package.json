@@ -11,10 +11,20 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
     }
   },
   "exports": {
     ".": "./lib/index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
   },
   "files": [
@@ -24,6 +34,8 @@
     "assets",
     "tools",
     "tests",
+    "client.js",
+    "locale",
     "cordis.patch.yml",
     "README.md",
     "CHANGELOG.md",
@@ -34,7 +46,15 @@
   ],
   "scripts": {
     "check": "node tools/ci/check.mjs",
-    "test": "node --test tests/validate.test.mjs tests/anchor-text.test.mjs tests/turn-anchor-guard.test.mjs tests/message-id.test.mjs tests/final-format.test.mjs"
+    "test": "node --test tests/validate.test.mjs tests/anchor-text.test.mjs tests/turn-anchor-guard.test.mjs tests/ptc-adaptation.test.mjs tests/message-id.test.mjs tests/final-format.test.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": "^3.18.4"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    }
   },
   "keywords": [
     "dsh",

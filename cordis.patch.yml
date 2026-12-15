@@ -2,6 +2,8 @@
 - insert:
     - id: workflow-gate
       name: dsh-workflow-gate
+      config:
+        deepPtcAdaptation: true
     - id: preset-workflow-gate
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -20,7 +22,7 @@
                 - 每完成一个 todo 小任务立刻 todo_write 把它标 completed、下一项置 in_progress；禁止攒到最后一次性确认。
                 - 最终答复首字符 #，含 > 横幅、--- 分隔章节与验证证据；结尾不列「下一步」。
                 - 开工表与最终答复都不得出现 HTML 注释。
-                - 取证档与委派阈值/白名单见 workflow-gate 技能。
+                - 取证档与委派判据/防重复分工见 workflow-gate 技能。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -165,4 +167,3 @@
 
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
-

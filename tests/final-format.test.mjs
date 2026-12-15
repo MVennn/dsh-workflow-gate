@@ -54,7 +54,7 @@ const OPENING = [
   '| 最大假设 | 收尾没有格式校验 |',
   '| 技能 | workflow-gate |',
   '| 取证 | A 免搜 |',
-  '| 委派 | 反向否决未命中 |',
+  '| 委派 | 派：先复核委派规则与相关测试 |',
 ].join('\n');
 
 test('finalFormatIssues accepts light and full G5 replies, including CRLF', () => {

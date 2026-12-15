@@ -13,7 +13,7 @@ const LEAKED_OPENING = [
   '',
   '| 做完的标志 | 最大假设 | 技能 | 取证 | 委派 |',
   '| --- | --- | --- | --- | --- |',
-  '| 完成 | 假设 | workflow-gate | B | 反向否决未命中 |',
+  '| 完成 | 假设 | workflow-gate | B | 派：先复核委派规则与相关测试 |',
   '',
   '```json',
   '{"code":"await tools.skill(name)","description":"Load workflow-gate and patch-audit skills and set todos"}',

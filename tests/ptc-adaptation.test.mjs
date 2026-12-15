@@ -1,0 +1,200 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { anchorText, PTC_ADAPTATION_RULE } from '../lib/anchor-text.js';
+import { apply, WORKFLOW_GUIDANCE, workflowGuidanceFor } from '../lib/index.js';
+import { buildWorkflowGateConfig, deepPtcAdaptationEnabled, isDeepPtcSession } from '../lib/ptc.js';
+
+const LEAKED_OPENING = [
+  '# PTC 会话开工',
+  '',
+  '> 复述已发，下一步必须真正调用工具。',
+  '',
+  '---',
+  '',
+  '| 做完的标志 | 最大假设 | 技能 | 取证 | 委派 |',
+  '| --- | --- | --- | --- | --- |',
+  '| 完成 | 假设 | workflow-gate | B | 派：先复核委派规则与相关测试 |',
+  '',
+  '```json',
+  '{"code":"await tools.todo_write(...)","description":"Load workflow-gate"}',
+  '```',
+].join('\n');
+
+function messageText(message) {
+  return (message?.content || []).filter(block => block.type === 'text').map(block => block.text).join('\n');
+}
+
+function makeHarness(enabled = true) {
+  let flag = enabled;
+  const handlers = new Map();
+  const effects = [];
+  const skills = new Map();
+  let section;
+  const ctx = {
+    get(name) { return name === 'agentPresets' ? { presetForSession: session => session?.preset } : undefined; },
+    on(type, handler) {
+      if (!handlers.has(type)) handlers.set(type, []);
+      handlers.get(type).push(handler);
+      return () => { const list = handlers.get(type) || []; const at = list.indexOf(handler); if (at >= 0) list.splice(at, 1); };
+    },
+    effect(fn) { const dispose = fn(); if (typeof dispose === 'function') effects.push(dispose); return dispose; },
+    inject(names, fn) { if (names.includes('skills')) return fn(ctx); },
+    skills: {
+      register(registration) {
+        skills.set(registration.name, registration);
+        return () => { if (skills.get(registration.name) === registration) skills.delete(registration.name); };
+      },
+    },
+    systemPrompt: { section(spec) { section = spec; return () => { if (section === spec) section = undefined; }; } },
+  };
+  const config = { deepPtcAdaptation: { get: () => flag } };
+  apply(ctx, config);
+  return {
+    skill() { return skills.get('workflow-gate'); },
+    sectionText(session) { return section ? section.text({ agent: { session } }) : ''; },
+    set(value) { flag = value; for (const handler of handlers.get('loader/volatile-update') || []) handler(); },
+    emit(type, ...args) { for (const handler of handlers.get(type) || []) handler(...args); },
+    async pre(agent, step, messages) {
+      let decision = { messages };
+      for (const handler of handlers.get('agent/pre-step') || []) decision = await handler({ agent, step, messages }, async () => decision);
+      return decision;
+    },
+    dispose() { for (const dispose of effects.reverse()) { try { dispose?.(); } catch {} } },
+  };
+}
+
+test('PTC detector and option reader are defensive', () => {
+  const registry = { presetForSession: session => session.preset };
+  const ctx = { get: name => name === 'agentPresets' ? registry : undefined };
+  assert.equal(isDeepPtcSession(ctx, { preset: 'deep-ptc' }), true);
+  assert.equal(isDeepPtcSession(ctx, { preset: 'workflow-gate' }), false);
+  assert.equal(isDeepPtcSession({ get() { throw new Error('service missing'); } }, { header: { agentPreset: 'deep-ptc' } }), true);
+  assert.equal(isDeepPtcSession({}, null), false);
+  assert.equal(isDeepPtcSession(undefined, { header: {} }), false);
+  assert.equal(deepPtcAdaptationEnabled(undefined), true);
+  assert.equal(deepPtcAdaptationEnabled({ deepPtcAdaptation: true }), true);
+  assert.equal(deepPtcAdaptationEnabled({ deepPtcAdaptation: { get: () => false } }), false);
+});
+
+test('config schema declares a default-on volatile switch when schemastery is present', () => {
+  const calls = [];
+  const field = { default(value) { calls.push(['default', value]); return field; }, volatile() { calls.push(['volatile']); return field; } };
+  const schema = { boolean() { calls.push(['boolean']); return field; }, object(shape) { return { shape }; } };
+  const built = buildWorkflowGateConfig(schema);
+  assert.deepEqual(calls, [['boolean'], ['default', true], ['volatile']]);
+  assert.equal(built.shape.deepPtcAdaptation, field);
+  assert.equal(buildWorkflowGateConfig(undefined), undefined);
+});
+
+test('PTC guidance and anchors explain run_code wrapping only for deep-ptc sessions', () => {
+  const deep = workflowGuidanceFor({ deepPtc: true });
+  assert.ok(deep.includes(PTC_ADAPTATION_RULE));
+  assert.match(deep, /原生进度提醒接管进度锚/);
+  assert.match(deep, /默认能拆就派/);
+  assert.match(deep, /派：<首个子任务>/);
+  assert.doesNotMatch(deep, /本插件已内置进度锚/);
+  assert.ok(WORKFLOW_GUIDANCE.includes('本插件已内置进度锚'));
+  assert.ok(!WORKFLOW_GUIDANCE.includes(PTC_ADAPTATION_RULE));
+  assert.ok(WORKFLOW_GUIDANCE.includes('完成即确认'));
+  assert.ok(anchorText(1, '', { deepPtc: true }).includes(PTC_ADAPTATION_RULE));
+  assert.match(anchorText(1, '', { deepPtc: true }), /委派默认能拆就派/);
+  assert.ok(!anchorText(1, '').includes(PTC_ADAPTATION_RULE));
+  assert.match(PTC_ADAPTATION_RULE, /await tools\.todo_write/);
+  assert.match(PTC_ADAPTATION_RULE, /tools\.skill/);
+  assert.match(PTC_ADAPTATION_RULE, /不再追加进度锚/);
+});
+
+test('host switch controls the runtime skill and PTC hook behavior live', async () => {
+  const harness = makeHarness(true);
+  const ptc = { id: 'p1', preset: 'deep-ptc' };
+  const normal = { id: 'n1', preset: 'workflow-gate' };
+  assert.equal(harness.skill()?.name, 'workflow-gate');
+  assert.equal(harness.skill()?.source, 'runtime');
+  assert.match(harness.skill().content, /## 1\. 开工复述/);
+  assert.match(harness.skill().content, /默认「能拆就派」/);
+  assert.match(harness.skill().content, /派：<首个子任务>/);
+  assert.doesNotMatch(harness.skill().content, /反向否决未命中|命中：<三白名单>/);
+  assert.match(harness.skill().description, /三段式工作流门面/);
+  assert.ok(harness.sectionText(ptc).includes(PTC_ADAPTATION_RULE));
+  assert.ok(!harness.sectionText(normal).includes(PTC_ADAPTATION_RULE));
+  const p1 = await harness.pre({ session: ptc }, 1, [{ role: 'user', content: '执行任务' }]);
+  assert.ok(messageText(p1.messages.at(-1)).includes(PTC_ADAPTATION_RULE));
+  const pBase = [...p1.messages, { role: 'assistant', content: [{ type: 'text', text: '已取得事实。' }] }];
+  const p2 = await harness.pre({ session: ptc }, 2, pBase);
+  assert.equal(p2.messages.length, pBase.length, 'PTC native reminder takes over; no workflow progress anchor');
+  const n1 = await harness.pre({ session: normal }, 1, [{ role: 'user', content: '执行任务' }]);
+  assert.ok(!messageText(n1.messages.at(-1)).includes(PTC_ADAPTATION_RULE));
+  const nBase = [...n1.messages, { role: 'assistant', content: [{ type: 'text', text: '已取得事实。' }] }];
+  const n2 = await harness.pre({ session: normal }, 2, nBase);
+  assert.equal(n2.messages.at(-1).source.kind, 'plugin:workflow-gate:progress');
+  harness.set(false);
+  assert.equal(harness.skill(), undefined);
+  assert.ok(!harness.sectionText(ptc).includes(PTC_ADAPTATION_RULE));
+  const off = { id: 'p2', preset: 'deep-ptc' };
+  const o1 = await harness.pre({ session: off }, 1, [{ role: 'user', content: '执行任务' }]);
+  assert.ok(!messageText(o1.messages.at(-1)).includes(PTC_ADAPTATION_RULE));
+  const oBase = [...o1.messages, { role: 'assistant', content: [{ type: 'text', text: '已取得事实。' }] }];
+  const o2 = await harness.pre({ session: off }, 2, oBase);
+  assert.equal(o2.messages.at(-1).source.kind, 'plugin:workflow-gate:progress');
+  harness.set(true);
+  assert.equal(harness.skill()?.name, 'workflow-gate');
+  harness.dispose();
+});
+
+test('PTC continuation asks for one real run_code program containing tools.todo_write', () => {
+  const harness = makeHarness(true);
+  const session = { id: 'p3', preset: 'deep-ptc' };
+  let steered;
+  harness.emit('session/event', session, { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: LEAKED_OPENING }] } } });
+  harness.emit('agent/turn-stopping', { agent: { session, steer(message) { steered = message; } }, turn: 1 });
+  const text = messageText(steered);
+  assert.match(text, /真实工具调用 run_code/);
+  assert.match(text, /await tools\.todo_write/);
+  assert.equal(steered.source.kind, 'plugin:workflow-gate:turn-stopping');
+  const offHarness = makeHarness(false);
+  const plainSession = { id: 'p4', preset: 'deep-ptc' };
+  let plainSteer;
+  offHarness.emit('session/event', plainSession, { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: LEAKED_OPENING }] } } });
+  offHarness.emit('agent/turn-stopping', { agent: { session: plainSession, steer(message) { plainSteer = message; } }, turn: 1 });
+  assert.match(messageText(plainSteer), /先 todo_write/);
+  assert.doesNotMatch(messageText(plainSteer), /tools\.todo_write/);
+});
+
+test('client registers a settings page whose toggle writes deepPtcAdaptation', () => {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8');
+  let definition;
+  vm.runInNewContext(source, { window: { __ModuleLoader__: { load(value) { definition = value; } } } });
+  assert.equal(definition.id, 'dsh-workflow-gate');
+  const react = { createElement() { return null; }, useCallback(fn) { return fn; }, useSyncExternalStore() { return null; }, useState(value) { return [value, () => {}]; } };
+  const client = definition.factory(() => react);
+  assert.deepEqual([...client.inject], ['slots', 'locale', 'configForms']);
+  const registrations = [];
+  const namespaces = [];
+  let dictionary;
+  client.apply({
+    effect(fn) { return fn(); },
+    locale: {
+      bind(namespace) { return key => namespace === 'workflow-gate' ? dictionary?.zh?.[key] ?? key : key; },
+      register(namespace, values) { namespaces.push(namespace); dictionary = values; return () => {}; },
+      subscribe() { return () => {}; }, getSnapshot() { return { revision: 1 }; },
+    },
+    configForms: { get(namespace) { return { namespace }; }, whileServed(list, fn) { assert.deepEqual([...list], ['workflow-gate']); return fn(); } },
+    slots: { inject(name, fn) { assert.equal(name, 'settings.section'); return fn(); }, register(options, component) { registrations.push({ options, component }); return () => {}; } },
+  });
+  assert.equal(namespaces[0], 'workflow-gate');
+  assert.match(dictionary.zh.toggle, /Deep PTC/);
+  assert.equal(registrations.length, 1);
+  assert.equal(registrations[0].options.name, 'settings.section');
+  assert.equal(registrations[0].options.id, 'workflow-gate');
+  assert.equal(registrations[0].options.label(), '三段式工作流');
+  assert.equal(typeof registrations[0].component, 'function');
+  assert.match(source, /form\.mutate\(\[\{ op: 'set', path: \['deepPtcAdaptation'\], value: next \}\]/);
+  assert.match(source, /role: 'switch'/);
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.exports['./client'], './client.js');
+  assert.equal(pkg.dsh.client.platform, 'web');
+  assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-settings'));
+  assert.ok(pkg.files.includes('client.js') && pkg.files.includes('locale'));
+});

@@ -50,3 +50,41 @@ test('the rulebook and preset keep the finish-and-confirm contract', () => {
   assert.match(config, /reminder:\n\s+enabled: true/);
   assert.match(config, /intervalSteps: 4/);
 });
+
+test('G4 delegation gate defaults to splitting with one owner and bounded retries', () => {
+  const skill = readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8');
+  const anchor = anchorText(1, '');
+  assert.match(skill, /默认「能拆就派」/);
+  assert.match(skill, /充分信号而非门槛/);
+  assert.match(skill, /≥4 次工具调用/);
+  assert.match(skill, /不派：<原因\+对象>/);
+  assert.match(skill, /一事一主/);
+  assert.match(skill, /宿主确认失败、终止或明确不可继续/);
+  assert.match(skill, /主线无其它并行工作时也可派并等待，不要求子代理独立完成整单/);
+  assert.match(skill, /未命中时仍按上一句判断/);
+  assert.match(skill, /不得为写任务书先检索该分片/);
+  assert.match(skill, /PTC 会话里它指同一个 run_code 程序中 `await tools\.todo_write\(\.\.\.\)` 后紧接 `tools\.subagent\(\.\.\.\)`/);
+  assert.match(anchor, /委派默认能拆就派/);
+  assert.match(anchor, /派：<首个子任务>/);
+  assert.match(anchor, /不派：<原因\+对象>/);
+  assert.match(anchor, /无其它并行工作也可派并等待，不要求独立完成整单/);
+  assert.match(anchor, /≥4 次且其中 ≥1 块可并行外包/);
+  assert.match(anchor, /信号非门槛，未命中仍按默认能拆就派判断/);
+  assert.match(WORKFLOW_GUIDANCE, /默认能拆就派/);
+  assert.match(WORKFLOW_GUIDANCE, /≥4 次工具调用/);
+  assert.match(WORKFLOW_GUIDANCE, /一事一主/);
+  assert.match(WORKFLOW_GUIDANCE, /派：<首个子任务>/);
+  assert.match(WORKFLOW_GUIDANCE, /无其它并行工作也可派并等待，不要求子代理独立完成整单/);
+  assert.match(WORKFLOW_GUIDANCE, /信号非门槛，未命中仍按默认能拆就派判断/);
+  const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8');
+  const readme = read('../README.md');
+  const detail = read('../docs/DETAIL.md');
+  const cordis = read('../cordis.patch.yml');
+  assert.match(readme, /委派门默认「能拆就派」/);
+  assert.match(detail, /默认「能拆就派」/);
+  assert.match(cordis, /委派判据\/防重复分工/);
+  for (const text of [skill, anchor, WORKFLOW_GUIDANCE, readme, detail, cordis]) {
+    assert.doesNotMatch(text, /反向否决未命中|命中：<六类短名>|命中：<三白名单>|先反向否决|三白名单/);
+    assert.doesNotMatch(text, /≥6 次工具/);
+  }
+});

@@ -11,7 +11,7 @@ const REQUIRED_FILES = [
   "docs/README.md", "docs/DETAIL.md", "assets/icon.svg", "assets/icon.png", "assets/icon.ico",
   "assets/logo.png", "assets/social-preview.png", ".github/workflows/ci.yml",
   ".github/ISSUE_TEMPLATE/bug_report.yml", ".github/ISSUE_TEMPLATE/feature_request.yml",
-  ".github/ISSUE_TEMPLATE/config.yml", "tools/ci/check.mjs", "tests/validate.test.mjs", "tests/anchor-text.test.mjs", "tests/turn-anchor-guard.test.mjs", "tests/message-id.test.mjs", "tests/final-format.test.mjs", "lib/turn-anchor.js", "lib/anchor-text.js"
+  ".github/ISSUE_TEMPLATE/config.yml", "tools/ci/check.mjs", "tests/validate.test.mjs", "tests/anchor-text.test.mjs", "tests/turn-anchor-guard.test.mjs", "tests/ptc-adaptation.test.mjs", "tests/message-id.test.mjs", "tests/final-format.test.mjs", "lib/turn-anchor.js", "lib/anchor-text.js", "lib/ptc.js", "client.js", "locale/en.json", "locale/zh.json"
 ];
 
 function read(rel) { return readFileSync(join(ROOT, rel), "utf8"); }
@@ -56,6 +56,8 @@ export function checkFacade() {
     ["engines.dsh", pkg.engines && pkg.engines.dsh === "^0.3.0-rc.2"],
     ["dsh.bundle.patch", pkg.dsh && pkg.dsh.bundle && pkg.dsh.bundle.patch === "./cordis.patch.yml"],
     ["exports", pkg.exports && pkg.exports["."] === "./lib/index.js"],
+    ["exports.client", pkg.exports && pkg.exports["./client"] === "./client.js"],
+    ["dsh.client", pkg.dsh && pkg.dsh.client && pkg.dsh.client.platform === "web"],
     ["scripts.check", pkg.scripts && pkg.scripts.check === "node tools/ci/check.mjs"],
     ["README.zh.md in files", Array.isArray(pkg.files) && !pkg.files.includes("README.zh.md")]
   ];
@@ -64,6 +66,18 @@ export function checkFacade() {
   const patch = read("cordis.patch.yml");
   for (const needle of ["id: workflow-gate", "name: dsh-workflow-gate", "@deepseek-ai/dsh-agent-preset", "id: workflow-gate", "name: '三段式工作流门面'"]) {
     if (!patch.includes(needle)) fail("cordis.patch.yml missing: " + needle);
+  }
+  const patchLines = patch.split(/\r?\n/);
+  const personaStart = patchLines.findIndex((line) => /^\s*prefix: \|-\s*$/.test(line));
+  const personaEnd = patchLines.findIndex((line, i) => i > personaStart && /^\s*- id: agent-instructions\s*$/.test(line));
+  if (personaStart < 0 || personaEnd < 0) fail("cordis.patch.yml missing persona prefix block or following agent-instructions entry");
+  else {
+    const blockIndent = patchLines[personaStart].match(/^\s*/)[0].length + 2;
+    for (let i = personaStart + 1; i < personaEnd; i++) {
+      if (!patchLines[i].trim()) continue;
+      const indent = patchLines[i].match(/^\s*/)[0].length;
+      if (indent < blockIndent) fail("cordis.patch.yml persona prefix line " + (i + 1) + " is under-indented (" + indent + " < " + blockIndent + ")");
+    }
   }
   if (!/^---[\s\S]*?name:\s*workflow-gate/m.test(read("skills/workflow-gate/SKILL.md"))) fail("skill frontmatter name must be workflow-gate");
   if (exists("README.zh.md")) fail("README.zh.md must stay removed; README.md is the single Chinese storefront");
@@ -117,7 +131,7 @@ export function checkFacade() {
 function main() {
   const errors = checkFacade();
   for (const e of errors) console.error("[ci] " + e);
-  const test = spawnSync(process.execPath, ["--test", "tests/validate.test.mjs", "tests/anchor-text.test.mjs", "tests/turn-anchor-guard.test.mjs", "tests/message-id.test.mjs", "tests/final-format.test.mjs"], { cwd: ROOT, stdio: "inherit" });
+  const test = spawnSync(process.execPath, ["--test", "tests/validate.test.mjs", "tests/anchor-text.test.mjs", "tests/turn-anchor-guard.test.mjs", "tests/ptc-adaptation.test.mjs", "tests/message-id.test.mjs", "tests/final-format.test.mjs"], { cwd: ROOT, stdio: "inherit" });
   if (test.status !== 0) console.error("[ci] tests failed with exit " + test.status);
   if (errors.length || test.status !== 0) process.exit(1);
   console.log("[ci] OK — facade, links, docs index, assets, syntax and tests are clean");
