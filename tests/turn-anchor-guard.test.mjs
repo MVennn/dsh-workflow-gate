@@ -176,6 +176,7 @@ test('opening table must directly follow a blank-padded --- line', () => {
     { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n\n---\n\n说明文字\n\n| 项 | 值 |'), message: /中间不能夹标题或说明文字/, turn: 10 },
     { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n\n### 开工表\n\n---\n\n| 项 | 值 |'), message: /不要写「开工表」标题行/, turn: 11 },
     { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n---\n\n| 项 | 值 |'), message: /开工表须紧接在横幅后的独立一行 --- 之下/, turn: 12 },
+    { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n\n这里夹了一条说明。\n\n---\n\n| 项 | 值 |'), message: /横幅与独立一行 --- 之间不能夹标题或说明文字/, turn: 14 },
   ];
   for (const item of cases) {
     emit('session/event', session, assistantMessage(item.text));
@@ -291,4 +292,95 @@ test('ordinary final answer is not mistaken for an opening', () => {
   emit('session/event', session, assistantMessage(final));
   emit('agent/turn-stopping', { agent, turn: 3 });
   assert.equal(steered, 0);
+});
+
+test('ordinary mid-turn tables after tool calls do not trigger opening-format', async () => {
+  const handlers = new Map();
+  installTurnAnchor({
+    on(type, handler) {
+      if (!handlers.has(type)) handlers.set(type, []);
+      handlers.get(type).push(handler);
+    },
+  });
+  const session = { id: 'mid-turn-status' };
+  const agent = { session, steer() {}, followup() {} };
+  const emit = (event) => { for (const handler of handlers.get('session/event') || []) handler(session, event); };
+  const preStep = handlers.get('agent/pre-step')[0];
+  const original = { role: 'user', content: [{ type: 'text', text: '执行任务' }], source: { kind: 'user' } };
+  const status = [
+    '# 进度审计',
+    '',
+    '> 阶段状态表，不是开工复述。',
+    '',
+    '---',
+    '',
+    '| 任务 | 负责人 | 状态 |',
+    '| --- | --- | --- |',
+    '| 核对测试 | lead | 进行中 |',
+  ].join('\n');
+  emit({ type: 'tool/call', data: { turn: 3 } });
+  emit(assistantMessage(status));
+  emit({ type: 'tool/call', data: { turn: 3 } });
+  const afterStatus = await preStep({ agent, messages: [original], step: 3, turn: 3 }, async () => ({ messages: [original] }));
+  assert.ok(!afterStatus.messages.some((m) => m.source && m.source.kind === 'plugin:workflow-gate:opening-format'));
+
+  // 中途即使表里出现五项标签，也因前面已有真实工具调用而不按“开工表”追问。
+  const midStatus = [
+    '# 阶段状态',
+    '',
+    '> 中途进度核对。',
+    '',
+    '---',
+    '',
+    '| 项 | 值 |',
+    '| --- | --- |',
+    '| 做完的标志 | 阶段检查 |',
+    '| 最大假设 | 无 |',
+    '| 技能 | 已加载 |',
+    '| 取证 | 已记录 |',
+    '| 委派 | 不派：单步 |',
+  ].join('\n');
+  emit(assistantMessage(midStatus));
+  emit({ type: 'tool/call', data: { turn: 3 } });
+  const afterMid = await preStep({ agent, messages: [original], step: 4, turn: 3 }, async () => ({ messages: [original] }));
+  assert.ok(!afterMid.messages.some((m) => m.source && m.source.kind === 'plugin:workflow-gate:opening-format'));
+});
+
+test('opening-table repair does not suppress progress anchors for the rest of the turn', async () => {
+  const handlers = new Map();
+  installTurnAnchor({
+    on(type, handler) {
+      if (!handlers.has(type)) handlers.set(type, []);
+      handlers.get(type).push(handler);
+    },
+  });
+  const session = { id: 'repair-then-progress' };
+  const agent = { session, steer() {}, followup() {} };
+  const emit = (event) => { for (const handler of handlers.get('session/event') || []) handler(session, event); };
+  const original = { role: 'user', content: [{ type: 'text', text: '执行任务' }], source: { kind: 'user' } };
+  const preStep = handlers.get('agent/pre-step')[0];
+  const horizontal = [
+    '# 开工复述', '', '> 横排表已写错。', '', '---', '',
+    '| 做完的标志 | 最大假设 | 技能 | 取证 | 委派 |',
+    '| --- | --- | --- | --- | --- |',
+    '| 完成 | 假设 | workflow-gate | B：本地核查 | 不派：单步 |',
+  ].join('\n');
+  emit(assistantMessage(horizontal));
+  emit({ type: 'tool/call', data: { turn: 7 } });
+  const first = await preStep({ agent, messages: [original], step: 2, turn: 7 }, async () => ({ messages: [original] }));
+  const notice = first.messages.at(-1);
+  assert.equal(notice.source.kind, 'plugin:workflow-gate:opening-format');
+
+  const repaired = [
+    '# 开工复述', '', '> 改正为竖排表。', '', '---', '',
+    '| 项 | 值 |', '| --- | --- |',
+    '| 做完的标志 | 完成 |', '| 最大假设 | 假设 |', '| 技能 | workflow-gate |', '| 取证 | B：本地核查 |', '| 委派 | 不派：单步 |',
+  ].join('\n');
+  emit(assistantMessage(repaired));
+  emit({ type: 'tool/call', data: { turn: 7 } });
+  const rawAssistant = (text) => ({ role: 'assistant', content: text ? [{ type: 'text', text }] : [{ type: 'reasoning', text: '只发工具调用。' }] });
+  const toolResult = { role: 'tool', content: [{ type: 'text', text: 'ok' }] };
+  const conversation = [original, notice, rawAssistant(repaired), toolResult, rawAssistant(''), toolResult];
+  const later = await preStep({ agent, messages: conversation, step: 4, turn: 7 }, async () => ({ messages: [...conversation] }));
+  assert.ok(later.messages.some((m) => m.source && m.source.kind === 'plugin:workflow-gate:progress'), 'later tool-only step must get a progress anchor again');
 });

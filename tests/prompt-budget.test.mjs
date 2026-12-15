@@ -39,10 +39,11 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
     skillRaw: skill.length,
     skillBody: skillBody.length,
   };
+  // Ceilings stay below the committed 71ddf9a baseline except repairFull (294→303: added standalone-separator skeleton).
   const budgets = {
-    guidanceStd: 1300, guidancePtc: 1470, persona: 300, planMode: 1760,
-    anchorStd: 830, anchorPtc: 1010, anchorPrev: 870, progress: 150, progressSilent: 165,
-    todo: 80, ptcRule: 180, repairLight: 175, repairFull: 310, skillRaw: 4650, skillBody: 4550,
+    guidanceStd: 1300, guidancePtc: 1450, persona: 300, planMode: 1750,
+    anchorStd: 780, anchorPtc: 950, anchorPrev: 815, progress: 150, progressSilent: 165,
+    todo: 77, ptcRule: 175, repairLight: 170, repairFull: 308, skillRaw: 4650, skillBody: 4550,
   };
   for (const [key, max] of Object.entries(budgets)) {
     assert.ok(measured[key] > 0 && measured[key] <= max, key + ' prompt grew past budget: ' + measured[key] + ' > ' + max);

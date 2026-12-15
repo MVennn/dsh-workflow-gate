@@ -34,7 +34,12 @@
 - 注入面分工：`cordis.patch.yml` 的 persona 只保留角色、开工表底线、进度/确认/收尾格式与技能入口；`lib/index.js` 的 guidance 给规则摘要；`plan-mode.section` 仅在 `/plan` 后注入计划阶段约束；`lib/anchor-text.js` 的规则锚与进度锚做每步近位提醒；`lib/turn-anchor.js` 与 `finalRepairText` 的条件修正文案只在结构不合规时注入。五格分工表字段、阈值、模板与例外只在 SKILL 完整定义。
 - 2026-12-15 精简不删门禁：改短句和分号结构，删掉 persona 中与 guidance 重复的五项字段定义、SKILL 内重复的委派执行句与维护口径（由本文承载），Deep PTC runtime 技能只注册去 YAML frontmatter 的正文（与原 filesystem provider 的解析口径一致）。
 - 维护约定：同一规则不复制多处，提示层只给摘要与入口，完整规则以 SKILL 为准；规则不依赖本机路径、账号、私有脚本或记忆，宿主没有的工具写成提示词级自检而不写成硬要求。改任一注入面后跑 `node tools/ci/check.mjs`，实测字符预算由 `tests/prompt-budget.test.mjs` 守护。
-- 本次基线→精简后（JS `String.length`，含换行）：persona 420→288、plan-mode 2340→1722、guidance 1551→1260（Deep PTC 1750→1434）、规则锚 954→807（PTC 1154→982）、进度锚 164→143（静默 183→159）、SKILL raw 5567→4594（解析正文 5462→4509）；条件续轮/修正文案同步缩短，触发条件与回注机制不变。
+- 基线→精简后（`71ddf9a` 已提交文件，JS `String.length` 含换行，LF）：persona 332→288、plan-mode 2340→1722、guidance 1436→1260（Deep PTC 1635→1431）、规则锚 792→766（PTC 992→938）、进度锚 164→143（静默 183→159）、SKILL raw 5203→4594（解析正文 5098→4509）；条件续轮/轻量修正文案缩短（轻量 172→166），完整修正因新增独立分隔线骨架 294→303，触发条件与回注机制不变。接手时工作树已含其他会话的未提交增强，不作为历史基线。
+- 门禁回退修正（2026-12-15）：
+  - `isFinalRepairPending` 遇到修正消息后的 assistant 回应即返回 false；开工表或最终答复修正只占掉紧邻下一步，不让整轮后续进度锚静默。
+  - `pendingOpeningRepairs` 只记录本轮真实 `tool/call` 之前的 assistant 复述；工具调用后的普通中途状态表不按开工表追问，`looksLikeOpening` 也不再因泛称“任务”列误命中。
+  - 开工表结构校验同时要求表格前为独立 `---` 且该 `---` 前一条非空行是 `>` 横幅；横幅与 `---` 之间夹标题/说明文字会回注 `opening-format`。
+  - 回归测试位于 `tests/turn-anchor-guard.test.mjs`。`tests/prompt-budget.test.mjs` 除完整修正（294→303，预算 308）外，其余预算上限均低于 `71ddf9a` 基线。
 
 ## 净室与边界
 
