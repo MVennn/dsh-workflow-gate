@@ -5,20 +5,21 @@
 - `package.json` 的 `dsh.bundle.patch` 指向 `cordis.patch.yml`；DSH `0.3.0-rc.2` 加载 bundle 时应用其中的两条 insert 行。
 - 一行注册宿主插件 `workflow-gate`；另一行用 `@deepseek-ai/dsh-agent-preset` 声明预设 `preset-workflow-gate`（显示名「三段式工作流门面」）。
 - preset 复用 DSH 自带的 16 个插件（persona、tool-*、planning、compaction、delegation、ask-user、todo、skill-filesystem 等）；`skill-filesystem` 指向包内 `skills/`。
-- 宿主插件 `lib/index.js` 用 `ctx.systemPrompt.section` 注入提示摘要，并调用 `lib/turn-anchor.js` 的 `installTurnAnchor(ctx)` 注册 `agent/pre-step` 规则锚/进度锚与 `turn-stopping` 续轮防护；不是执行引擎。
+- 宿主插件 `lib/index.js` 用 `ctx.systemPrompt.section` 注入提示摘要，并调用 `lib/turn-anchor.js` 的 `installTurnAnchor(ctx)` 注册 `agent/pre-step` 规则锚/进度锚与 `turn-stopping` 续轮防护（开工复述、最终答复格式）；不是执行引擎。
 
 ## 规则映射
 
 | 门 | 放在哪 | 要点 |
 | --- | --- | --- |
 | 技能选择（G1） | SKILL + 提示摘要 | 先查技能清单，命中先加载；没有匹配就声明无匹配 |
-| 门面可见（G2） | SKILL + 提示摘要 | 开工复述、五栏开工表、进度句、最终答复骨架 |
+| 门面可见（G2） | SKILL + 提示摘要 | 开工复述、五栏开工表、进度句、最终答复骨架（收尾拦截不合规） |
 | 取证（G3） | SKILL | A 免搜 / B 轻搜 / C 全搜；事实卡与免搜留痕 |
 | 委派（G4） | SKILL + 提示摘要 | 六类否决、≥2/≥2/≥6 阈值、三白名单、验收 |
-| 验证（G5） | SKILL + 提示摘要 | 测试/检查 exit code、回读、失败项恢复、收尾 |
+| 验证（G5） | SKILL + 提示摘要 + 收尾门禁 | 测试/检查 exit code、回读、失败项恢复、收尾格式校验 |
 | 自决与提问 | SKILL | 四例外自决、占位符继续、提问卡与 pending |
+| todo 完成即确认 | SKILL + 提示摘要 + 锚点 + preset | 每完成一项立刻 todo_write 标 completed 并推进下一项；禁止攒到收尾；tool-todo 开 reminder（intervalSteps: 4）兜底 |
 
-完整的表模板、阈值和收尾格式只在 `skills/workflow-gate/SKILL.md` 定义；`lib/index.js` 的字符串与 `cordis.patch.yml` 的 persona 只给摘要和指向，避免规则多处漂移。
+完整的表模板、阈值和收尾格式只在 `skills/workflow-gate/SKILL.md` 定义；`lib/index.js` 的字符串与 `cordis.patch.yml` 的 persona 只给摘要和指向，避免规则多处漂移。`lib/anchor-text.js` 的 `finalFormatIssues` 只校验可见结构（一级标题、`>` 横幅、`---`、结论正文；本轮有工具调用时再校验 G5 骨架关键词顺序），修正提示给出可照抄骨架，不评判证据真假或语义正确性。
 
 ## 净室与边界
 
@@ -28,9 +29,16 @@
 - 不读取、不修改 `~/.dsh` 下的任何文件；不导入任何第三方依赖。
 - 所有门禁以「宿主提供则优先使用」表达，不要求特定脚本路径存在。
 
+## todo 完成即确认
+
+- 宿主 `@deepseek-ai/dsh-tool-todo` 的 `todo_write` 是整表替换写入；任务卡按 session 的 `todo/write` 事件渲染。
+- 规则正本（`skills/workflow-gate/SKILL.md` §4）、宿主提示摘要第 4 条、规则锚 `anchorText` 与进度锚 `progressText` 都写明「完成即确认」：每完成一个小任务立刻把该项标 `completed` 并推进下一项，禁止攒到最后一次性确认。
+- preset 的 `tool-todo` 同时开启宿主过期提醒：`reminder.enabled: true`、`intervalSteps: 4`。未完成清单连续 4 个 assistant 步骤未变化时，宿主在 `agent/pre-step` 注入 `todo-reminder` 提醒对账；任何 `todo_write` 都会把计数清零。提醒是过程兜底，不替代每项完成即确认。
+
 ## 进度句插件联动
 
-- **已整合：`dsh-turn-anchor` 1.0.1 的机制** —— `lib/turn-anchor.js` 移植并通用化了它的 `agent/pre-step` 规则锚/后续进度锚、静默轮次计数与 `turn-stopping` 续轮防护，由 `lib/index.js` 的 `apply()` 调用 `installTurnAnchor(ctx)`；不导入 `@deepseek-ai/dsh-llm`，消息用字面量 `{ role: 'user', content, source }` 构造，避免依赖 profile 未安装的包。
+- **已整合：`dsh-turn-anchor` 1.0.1 的机制** —— `lib/turn-anchor.js` 移植并通用化了它的 `agent/pre-step` 规则锚/后续进度锚、静默轮次计数与 `turn-stopping` 续轮防护，由 `lib/index.js` 的 `apply()` 调用 `installTurnAnchor(ctx)`；不导入 `@deepseek-ai/dsh-llm`，消息用字面量 `{ role: 'user', content, source }` 构造，避免依赖 profile 未安装的包。规则锚要求复述后发出真实 tool call，并明确禁止把 `run_code` 贴成正文代码块；若首条仍只输出复述正文（即使末尾误贴 JSON 围栏），`turn-stopping` 续轮会说明正文 JSON 未执行，并要求下一步直接发起真实调用。
+- **最终答复门禁（本仓补充）** —— `turn-stopping` 对末条 assistant 正文跑结构校验：缺一级标题/横幅/分隔线/结论正文即 `steer` 回注修正并续轮；记录本轮 `tool/call`，有工具时还要求收尾骨架关键词按序出现。开工复述保留原续轮链路；修正消息发出后的下一步跳过进度锚，防进度句顶掉 `#` 标题；同一轮最多修正 2 次，防止无限续轮。
 - **`dsh-progress-nudge` 0.3.0（buaaflyaway/dsh-progress-nudge）** —— 仅在连续静默工具轮达到阈值后注入提醒（文档默认 20 轮，阈值可配置），支持配置提示语与语言；但 `package.json` 的 `engines.dsh` 为 `>=0.2.0-rc.2 <0.3.0-0`，与当前 DSH `0.3.0-rc.2` 不匹配（实测 2026-12-15），本仓库暂不接入；上游支持 0.3.x 后可改用它的触发层。
 - **`dsh-todo-progress-guard` 1.0.2（D0ubleChess/dsh-todo-progress-guard）** —— MIT，负责 todo 同步与收口提醒，不是进度句插件；可作为可选补充，本仓库未强依赖。
 - 分工：整合后提醒频率、静默计数与提示语言由 `workflow-gate` 内置锚点负责，本 skill 只规定句式、位置与禁止事项。若仍启用本地旧 `dsh-turn-anchor` 或兼容版 `dsh-progress-nudge`，请二选一，避免双份提醒。

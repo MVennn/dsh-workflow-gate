@@ -7,12 +7,12 @@ DSH 插件仓：三段式工作流门面（agent preset：开工复述、进度�
 | 路径 | 作用 |
 | --- | --- |
 | `lib/index.js` | 宿主插件：注入 workflow-gate 提示摘要，安装进度锚 |
-| `lib/turn-anchor.js` | 规则锚 / 进度锚 + turn-stopping 续轮防护（整合自 dsh-turn-anchor 1.0.1） |
+| `lib/turn-anchor.js` | 规则锚 / 进度锚 + turn-stopping 续轮防护与最终答复格式门禁（整合自 dsh-turn-anchor 1.0.1） |
 | `lib/anchor-text.js` | 锚点文本构造 |
 | `skills/workflow-gate/SKILL.md` | 门面规则正本（开工表、进度句、最终答复、G1–G5） |
 | `cordis.patch.yml` | bundle patch：注册宿主插件 `workflow-gate` 与 preset「三段式工作流门面」 |
 | `tools/ci/check.mjs` | 唯一检查入口（语法、补丁、README 门面、链接、docs 索引、资产、测试） |
-| `tests/` | `node --test` 测试（validate / anchor-text / message-id） |
+| `tests/` | `node --test` 测试（validate / anchor-text / turn-anchor-guard / message-id / final-format） |
 | `docs/` | 机制说明与兼容边界 |
 
 ## 改前必读
