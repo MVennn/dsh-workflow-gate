@@ -12,8 +12,8 @@
 ## 这是什么
 
 dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名为「三段式工作流门面」的 agent preset。
-它把开工复述、进度句和最终答复的语言规则写进宿主提示，并用包内 skill 提供完整规则与模板。
-它面向使用 DSH 0.3.0-rc.2 的团队与个人工作流：不替换 DSH 本体，也不动你现有的 `~/.dsh` 流水线配置。
+它把开工复述、进度句和最终答复，以及技能、取证、委派、验证与自决规则写进宿主提示与包内 skill。
+它面向使用 DSH 0.3.0-rc.2 的团队与个人工作流：不替换 DSH 本体，也不动你现有的 DSH 旧流水线配置。
 它只负责会话门面，不提供模型、工具、网关或新的运行环境。
 
 ## 环境要求
@@ -40,7 +40,9 @@ dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名�
 - 只读评价档（0 次工具调用、0 写 0 改）免开复述表，只保留进度行与格式门禁。
 - 工具调用之间只有一句不超过 40 字的进度句；阶段边界才更新任务清单。
 - 最终答复以 `#` 开头，先给结论，再给验证证据与过程，发送前还要过格式门禁。
-- 门面规则不依赖 `~/.dsh/prompt-inject.md` 或 `~/.dsh/skills` 的本地旧配置。
+- 门面规则不读取本机旧配置、不依赖私有路径或外部脚本。
+- 开工前过技能门（G1）、取证门（G3）与委派门（G4）；收尾跑验证门（G5）。
+- 规则是公开、无个人化路径的净室实现；宿主没有对应工具时降级为自检，不伪造工具。
 
 完整口径见 [workflow-gate 规则](https://github.com/MVennn/dsh-workflow-gate/blob/main/skills/workflow-gate/SKILL.md) 与 [机制说明](https://github.com/MVennn/dsh-workflow-gate/blob/main/docs/DETAIL.md)。
 

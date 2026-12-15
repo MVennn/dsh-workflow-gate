@@ -45,7 +45,7 @@ export function checkFacade() {
   const errors = [];
   const fail = (msg) => errors.push(msg);
   for (const rel of REQUIRED_FILES) if (!exists(rel)) fail("missing required file: " + rel);
-  for (const rel of walk(".", (p) => p.endsWith(".mjs"))) {
+  for (const rel of walk(".", (p) => p.endsWith(".mjs") || p.endsWith(".js"))) {
     const r = spawnSync(process.execPath, ["--check", join(ROOT, rel)], { encoding: "utf8" });
     if (r.status !== 0) fail("node --check failed: " + rel + "\n" + (r.stderr || "").trim());
   }
