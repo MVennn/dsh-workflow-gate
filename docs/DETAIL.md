@@ -12,7 +12,7 @@
 | 门 | 放在哪 | 要点 |
 | --- | --- | --- |
 | 技能选择（G1） | SKILL + 提示摘要 | 先查技能清单，命中先加载；没有匹配就声明无匹配 |
-| 门面可见（G2） | SKILL + 提示摘要 | 开工复述、五栏开工表、进度句、最终答复骨架（收尾拦截不合规） |
+| 门面可见（G2） | SKILL + 提示摘要 | 开工复述（标题、横幅、`---` 上下各留空行后直接列两列五项竖排表：左列项名、右列值，无「开工表」标题行，禁止横排五列）、进度句、最终答复骨架（相邻二级区块用独立一行 `---` 分隔，收尾拦截不合规） |
 | 取证（G3） | SKILL | A 免搜 / B 轻搜 / C 全搜；事实卡与免搜留痕 |
 | 委派（G4） | SKILL + 提示摘要 | 默认「能拆就派」：独立分片/成批取证/多目标/≥4 次且可并行/多视角任一即可派；只留单步即够、强依赖不可拆、写域重叠或宿主无子代理不派；一事一主、分工表与任务书，失败打回原 owner |
 | 验证（G5） | SKILL + 提示摘要 + 收尾门禁 | 测试/检查 exit code、回读、失败项恢复、收尾格式校验 |
@@ -27,7 +27,14 @@
 - 同一开关控制全局 `skills` 运行时注册 `workflow-gate`（`source: runtime`，内容读自 `skills/workflow-gate/SKILL.md`），监听 `loader/volatile-update` 动态注册/撤销。Deep PTC 因而能在目录发现并加载完整规则；workflow-gate preset 原有的 scoped `skill-filesystem` 继续保留，按作用域覆盖。关闭时撤销全局注册并回退普通提示、进度锚与通用续轮文案；非 `deep-ptc` 会话不受影响。
 - Web 设置页在 `client.js`：`ctx.locale` 注册中英文字典，`ctx.configForms.get('workflow-gate')` 订阅配置，`whileServed` 时通过 `settings.section` 注册「三段式工作流」页；开关用 `form.mutate([{op: 'set', path: ['deepPtcAdaptation'], value}], revision)` 原子保存，由宿主写 profile，插件不自行改 `cordis.patch.yml`；插件行在 Plugins 页可打开同一配置。
 
-完整的表模板、阈值和收尾格式只在 `skills/workflow-gate/SKILL.md` 定义；`lib/index.js` 的字符串与 `cordis.patch.yml` 的 persona 只给摘要和指向，避免规则多处漂移。`lib/anchor-text.js` 的 `finalFormatIssues` 只校验可见结构（一级标题、`>` 横幅、`---`、结论正文；本轮有工具调用时再校验 G5 骨架关键词顺序），修正提示给出可照抄骨架，不评判证据真假或语义正确性。
+完整的表模板、阈值和收尾格式只在 `skills/workflow-gate/SKILL.md` 定义；`lib/index.js` 的字符串与 `cordis.patch.yml` 的 persona 只给摘要和指向，避免规则多处漂移。`lib/anchor-text.js` 的 `finalFormatIssues` 只校验可见结构（一级标题、`>` 横幅、横幅后的独立 `---`、结论正文；本轮有工具调用时再按标题顺序校验 G5 骨架，并要求除首个区块外每个区段标题前最近的非空行是独立一行 `---`），修正提示给出带分隔线的可照抄骨架，不评判证据真假或语义正确性。
+
+## 提示词分层与精简口径
+
+- 注入面分工：`cordis.patch.yml` 的 persona 只保留角色、开工表底线、进度/确认/收尾格式与技能入口；`lib/index.js` 的 guidance 给规则摘要；`plan-mode.section` 仅在 `/plan` 后注入计划阶段约束；`lib/anchor-text.js` 的规则锚与进度锚做每步近位提醒；`lib/turn-anchor.js` 与 `finalRepairText` 的条件修正文案只在结构不合规时注入。五格分工表字段、阈值、模板与例外只在 SKILL 完整定义。
+- 2026-12-15 精简不删门禁：改短句和分号结构，删掉 persona 中与 guidance 重复的五项字段定义、SKILL 内重复的委派执行句与维护口径（由本文承载），Deep PTC runtime 技能只注册去 YAML frontmatter 的正文（与原 filesystem provider 的解析口径一致）。
+- 维护约定：同一规则不复制多处，提示层只给摘要与入口，完整规则以 SKILL 为准；规则不依赖本机路径、账号、私有脚本或记忆，宿主没有的工具写成提示词级自检而不写成硬要求。改任一注入面后跑 `node tools/ci/check.mjs`，实测字符预算由 `tests/prompt-budget.test.mjs` 守护。
+- 本次基线→精简后（JS `String.length`，含换行）：persona 420→288、plan-mode 2340→1722、guidance 1551→1260（Deep PTC 1750→1434）、规则锚 954→807（PTC 1154→982）、进度锚 164→143（静默 183→159）、SKILL raw 5567→4594（解析正文 5462→4509）；条件续轮/修正文案同步缩短，触发条件与回注机制不变。
 
 ## 净室与边界
 
@@ -46,7 +53,7 @@
 ## 进度句插件联动
 
 - **已整合：`dsh-turn-anchor` 1.0.1 的机制** —— `lib/turn-anchor.js` 移植并通用化了它的 `agent/pre-step` 规则锚/后续进度锚、静默轮次计数与 `turn-stopping` 续轮防护，由 `lib/index.js` 的 `apply()` 调用 `installTurnAnchor(ctx)`；不导入 `@deepseek-ai/dsh-llm`，消息用字面量 `{ role: 'user', content, source }` 构造，避免依赖 profile 未安装的包。规则锚要求复述后发出真实 tool call，并明确禁止把 `run_code` 贴成正文代码块；若首条仍只输出复述正文（即使末尾误贴 JSON 围栏），`turn-stopping` 续轮会说明正文 JSON 未执行，并要求下一步直接发起真实调用。
-- **最终答复门禁（本仓补充）** —— `turn-stopping` 对末条 assistant 正文跑结构校验：缺一级标题/横幅/分隔线/结论正文即 `steer` 回注修正并续轮；记录本轮 `tool/call`，有工具时还要求收尾骨架关键词按序出现。开工复述保留原续轮链路；修正消息发出后的下一步跳过进度锚，防进度句顶掉 `#` 标题；同一轮最多修正 2 次，防止无限续轮。
+- **最终答复门禁（本仓补充）** —— `turn-stopping` 对末条 assistant 正文跑结构校验：缺一级标题/横幅/分隔线/结论正文即 `steer` 回注修正并续轮；记录本轮 `tool/call`，有工具时还要求收尾骨架关键词按序出现，且相邻区块的二级标题前须有独立一行 `---`（缺失时提示对应区块名；标题解析跳过反引号/波浪号围栏代码块，分隔线上下必须留空行）。开工复述在保留续轮链路之外加结构校验：只接受横幅后独立一行 `---`（上下空行、中间无说明文字）之下的两列五项竖排表（固定表头 `项/值`，五项按序各占一行，允许值内转义竖线），缺分隔线、横排五列、缺项/错列或表上方带「开工表」标题（含 H2-H6 变体）时以独立回注要求重写（source kind `plugin:workflow-gate:opening-format`，开工表格式修正每轮最多 1 次，turn-stopping 与 pre-step 共享预算）；若不合规开工表已与工具调用同条发出，宿主下一步 `agent/pre-step` 会追加同来源的格式修正回注，要求重发竖排表后继续、不要重做已完成工具调用；最终答复修正消息发出后的下一步跳过进度锚，防进度句顶掉 `#` 标题；同一轮最终答复最多修正 2 次，防止无限续轮。
 - **`dsh-progress-nudge` 0.3.0（buaaflyaway/dsh-progress-nudge）** —— 仅在连续静默工具轮达到阈值后注入提醒（文档默认 20 轮，阈值可配置），支持配置提示语与语言；但 `package.json` 的 `engines.dsh` 为 `>=0.2.0-rc.2 <0.3.0-0`，与当前 DSH `0.3.0-rc.2` 不匹配（实测 2026-12-15），本仓库暂不接入；上游支持 0.3.x 后可改用它的触发层。
 - **`dsh-todo-progress-guard` 1.0.2（D0ubleChess/dsh-todo-progress-guard）** —— MIT，负责 todo 同步与收口提醒，不是进度句插件；可作为可选补充，本仓库未强依赖。
 - 分工：整合后提醒频率、静默计数与提示语言由 `workflow-gate` 内置锚点负责，本 skill 只规定句式、位置与禁止事项。若仍启用本地旧 `dsh-turn-anchor` 或兼容版 `dsh-progress-nudge`，请二选一，避免双份提醒。

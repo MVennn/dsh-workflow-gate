@@ -8,6 +8,12 @@ test('rule anchor explains gates for the turn', () => {
   const s = anchorText(3, '上一轮无遗漏');
   assert.match(s, /第 3 轮/);
   assert.match(s, /开工表/);
+  assert.doesNotMatch(s, /## 开工表/);
+  assert.match(s, /两列五项竖排表/);
+  assert.match(s, /不得横排五列/);
+  assert.doesNotMatch(s, /五栏/);
+  assert.match(s, /相邻二级区块之间都用独立 --- 行分隔/);
+  assert.match(s, /独立 --- → ## 验证证据/);
   assert.match(s, /≤40/);
   assert.match(s, /上一轮无遗漏/);
   assert.doesNotMatch(s, /YG/i);
@@ -41,6 +47,14 @@ test('the rulebook and preset keep the finish-and-confirm contract', () => {
   assert.match(skill, /完成即确认/);
   assert.match(skill, /立刻 `todo_write` 把它标 `completed`/);
   assert.match(skill, /禁止把多个已完成项攒到收尾一次性确认/);
+
+  assert.doesNotMatch(skill, /^## 开工表$/m);
+  assert.match(skill, /---\n\n\| 项 \| 值 \|/);
+  assert.match(skill, /相邻的二级区块之间都单独放一行/);
+  assert.match(skill, /每个区段标题前须有独立一行/);
+  assert.match(skill, /两列五项竖排表/);
+  assert.match(skill, /禁止把五项摊成横向五列/);
+  assert.doesNotMatch(skill, /五栏/);
 
   const patch = readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8');
   assert.match(patch, /- 每完成一个 todo 小任务立刻 todo_write 把它标 completed/);

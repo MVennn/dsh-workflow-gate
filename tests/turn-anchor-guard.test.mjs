@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyTurnStopGuard } from '../lib/turn-anchor.js';
+import { applyTurnStopGuard, installTurnAnchor } from '../lib/turn-anchor.js';
 import { anchorText } from '../lib/anchor-text.js';
 import { WORKFLOW_GUIDANCE } from '../lib/index.js';
 
@@ -11,9 +11,13 @@ const LEAKED_OPENING = [
   '',
   '---',
   '',
-  '| 做完的标志 | 最大假设 | 技能 | 取证 | 委派 |',
-  '| --- | --- | --- | --- | --- |',
-  '| 完成 | 假设 | workflow-gate | B | 派：先复核委派规则与相关测试 |',
+  '| 项 | 值 |',
+  '| --- | --- |',
+  '| 做完的标志 | 完成 |',
+  '| 最大假设 | 假设 |',
+  '| 技能 | workflow-gate |',
+  '| 取证 | B：本地仓取证 |',
+  '| 委派 | 派：先复核委派规则与相关测试 |',
   '',
   '```json',
   '{"code":"await tools.skill(name)","description":"Load workflow-gate and patch-audit skills and set todos"}',
@@ -44,13 +48,19 @@ function steerText(message) {
 
 test('anchor and system guidance require a genuine tool call after recap', () => {
   const s = anchorText(1, '上一轮无遗漏');
-  assert.match(s, /## 开工表/);
+  assert.doesNotMatch(s, /## 开工表/);
+  assert.match(s, /两列五项竖排表/);
+  assert.match(s, /不得横排五列/);
+  assert.doesNotMatch(s, /五栏/);
   assert.match(s, /表含做完的标志行/);
+  assert.match(s, /独立 --- → ## 验证证据/);
   assert.match(s, /必须发出真实 tool call/);
   assert.match(s, /别把 run_code 贴成正文代码块/);
   assert.match(s, /正文 JSON 不算调用、不会执行/);
   assert.match(WORKFLOW_GUIDANCE, /别把 run_code 程序或参数贴成正文代码块/);
   assert.match(WORKFLOW_GUIDANCE, /正文 JSON 不算调用、不会执行/);
+  assert.match(WORKFLOW_GUIDANCE, /禁止横排五列/);
+  assert.doesNotMatch(WORKFLOW_GUIDANCE, /五栏/);
 });
 
 test('leaked fenced JSON after an opener triggers an explicit real-tool-call retry', () => {
@@ -71,6 +81,194 @@ test('leaked fenced JSON after an opener triggers an explicit real-tool-call ret
   assert.equal(steered[0].source.kind, 'plugin:workflow-gate:turn-stopping');
   emit('agent/turn-stopping', { agent, turn: 1 });
   assert.equal(steered.length, 1, 'must not steer the same turn twice');
+});
+
+test('horizontal five-column opening table is rejected with a vertical-table correction', () => {
+  const { emit } = makeHarness();
+  const steered = [];
+  const session = {};
+  const agent = { session, steer(message) { steered.push(message); } };
+  const horizontal = [
+    '# 开工复述',
+    '',
+    '> 开工表写错了排布方向。',
+    '',
+    '---',
+    '',
+    '| 做完的标志 | 最大假设 | 技能 | 取证 | 委派 |',
+    '| --- | --- | --- | --- | --- |',
+    '| 完成 | 假设 | workflow-gate | A | 不派：无并行块 |',
+  ].join('\n');
+  emit('session/event', session, assistantMessage(horizontal));
+  emit('agent/turn-stopping', { agent, turn: 4 });
+  assert.equal(steered.length, 1);
+  assert.equal(steered[0].source.kind, 'plugin:workflow-gate:opening-format');
+  const text = steerText(steered[0]);
+  assert.match(text, /开工表格式不合规/);
+  assert.match(text, /开工表必须两列竖排/);
+  assert.match(text, /不得横排五列/);
+  assert.match(text, /两列五项竖排表/);
+  assert.match(text, /发出真实工具调用继续/);
+  emit('agent/turn-stopping', { agent, turn: 4 });
+  assert.equal(steered.length, 1, 'must not steer the same turn twice');
+});
+
+test('a heading above the opening table or a missing field is rejected too', () => {
+  const { emit } = makeHarness();
+  const steered = [];
+  const session = {};
+  const agent = { session, steer(message) { steered.push(message); } };
+  const withHeading = [
+    '# 开工复述',
+    '',
+    '> 表格上方多了一行标题。',
+    '',
+    '---',
+    '',
+    '## 开工表',
+    '',
+    '| 项 | 值 |',
+    '| --- | --- |',
+    '| 做完的标志 | 完成 |',
+    '| 最大假设 | 假设 |',
+    '| 技能 | workflow-gate |',
+    '| 取证 | A：本地规则 |',
+    '| 委派 | 不派：无并行块 |',
+  ].join('\n');
+  emit('session/event', session, assistantMessage(withHeading));
+  emit('agent/turn-stopping', { agent, turn: 5 });
+  assert.equal(steered.length, 1);
+  assert.equal(steered[0].source.kind, 'plugin:workflow-gate:opening-format');
+  assert.match(steerText(steered[0]), /不要写「开工表」标题行/);
+
+  const missingField = withHeading
+    .replace('## 开工表\n\n', '')
+    .replace('\n| 委派 | 不派：无并行块 |', '');
+  emit('session/event', session, assistantMessage(missingField));
+  emit('agent/turn-stopping', { agent, turn: 6 });
+  assert.equal(steered.length, 2);
+  assert.equal(steered[1].source.kind, 'plugin:workflow-gate:opening-format');
+  assert.match(steerText(steered[1]), /五项须按顺序各占一行/);
+});
+
+test('opening table must directly follow a blank-padded --- line', () => {
+  const { emit } = makeHarness();
+  const steered = [];
+  const session = {};
+  const agent = { session, steer(message) { steered.push(message); } };
+  const valid = [
+    '# 开工复述',
+    '',
+    '> 开工表贴近校验。',
+    '',
+    '---',
+    '',
+    '| 项 | 值 |',
+    '| --- | --- |',
+    '| 做完的标志 | 完成 |',
+    '| 最大假设 | 假设 |',
+    '| 技能 | workflow-gate |',
+    '| 取证 | A：本地规则 |',
+    '| 委派 | 不派：无并行块 |',
+  ].join('\n');
+  const cases = [
+    { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n\n| 项 | 值 |'), message: /开工表须紧接在横幅后的独立一行 --- 之下/, turn: 9 },
+    { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n\n---\n\n说明文字\n\n| 项 | 值 |'), message: /中间不能夹标题或说明文字/, turn: 10 },
+    { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n\n### 开工表\n\n---\n\n| 项 | 值 |'), message: /不要写「开工表」标题行/, turn: 11 },
+    { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n---\n\n| 项 | 值 |'), message: /开工表须紧接在横幅后的独立一行 --- 之下/, turn: 12 },
+  ];
+  for (const item of cases) {
+    emit('session/event', session, assistantMessage(item.text));
+    emit('agent/turn-stopping', { agent, turn: item.turn });
+    const last = steered.at(-1);
+    assert.equal(last.source.kind, 'plugin:workflow-gate:opening-format');
+    assert.match(steerText(last), item.message);
+  }
+  assert.equal(steered.length, cases.length);
+});
+
+test('escaped pipes in an opening table value stay in one cell', () => {
+  const { emit } = makeHarness();
+  const steered = [];
+  const session = {};
+  const agent = { session, steer(message) { steered.push(message); } };
+  const escaped = [
+    '# 开工复述',
+    '',
+    '> 值里有转义竖线。',
+    '',
+    '---',
+    '',
+    '| 项 | 值 |',
+    '| --- | --- |',
+    '| 做完的标志 | 完成 |',
+    '| 最大假设 | A \\| B |',
+    '| 技能 | workflow-gate |',
+    '| 取证 | A：本地规则 |',
+    '| 委派 | 不派：无并行块 |',
+  ].join('\n');
+  emit('session/event', session, assistantMessage(escaped));
+  emit('agent/turn-stopping', { agent, turn: 13 });
+  assert.equal(steered.length, 1);
+  assert.equal(steered[0].source.kind, 'plugin:workflow-gate:turn-stopping');
+  assert.doesNotMatch(steerText(steered[0]), /开工表格式不合规/);
+});
+
+test('malformed opening with a real tool call gets a pre-step format correction', async () => {
+  const handlers = new Map();
+  installTurnAnchor({
+    on(type, handler) {
+      if (!handlers.has(type)) handlers.set(type, []);
+      handlers.get(type).push(handler);
+    },
+  });
+  const session = { id: 'malformed-opening-with-tool' };
+  const agent = { session, steer() {} };
+  const emitSessionEvent = (event) => {
+    for (const handler of handlers.get('session/event') || []) handler(session, event);
+  };
+  const preStep = handlers.get('agent/pre-step')[0];
+  const horizontal = [
+    '# 开工复述',
+    '',
+    '> 横排表已随工具调用同条发出。',
+    '',
+    '---',
+    '',
+    '| 做完的标志 | 最大假设 | 技能 | 取证 | 委派 |',
+    '| --- | --- | --- | --- | --- |',
+    '| 完成 | 假设 | workflow-gate | A | 不派：无并行块 |',
+  ].join('\n');
+  emitSessionEvent(assistantMessage(horizontal));
+  emitSessionEvent({ type: 'tool/call', data: { turn: 7 } });
+
+  const original = { id: 'u-1', role: 'user', content: [{ type: 'text', text: '执行任务' }], source: { kind: 'user' } };
+  const first = await preStep(
+    { agent, messages: [original], step: 2, turn: 7 },
+    async () => ({ messages: [original] }),
+  );
+  const notice = first.messages.at(-1);
+  assert.equal(notice.source.kind, 'plugin:workflow-gate:opening-format');
+  assert.match(notice.content[0].text, /开工表格式修正回注/);
+  assert.match(notice.content[0].text, /不得横排五列/);
+  assert.match(notice.content[0].text, /不要重做已完成的工具调用/);
+
+  emitSessionEvent(assistantMessage(horizontal));
+  emitSessionEvent({ type: 'tool/call', data: { turn: 7 } });
+  const second = await preStep(
+    { agent, messages: [original], step: 3, turn: 7 },
+    async () => ({ messages: [original] }),
+  );
+  assert.ok(!second.messages.some((m) => m.source && m.source.kind === 'plugin:workflow-gate:opening-format'));
+
+  emitSessionEvent({ type: 'turn/end', data: { reason: { kind: 'other' } } });
+  emitSessionEvent(assistantMessage(horizontal));
+  emitSessionEvent({ type: 'tool/call', data: { turn: 8 } });
+  const nextTurn = await preStep(
+    { agent, messages: [original], step: 2, turn: 8 },
+    async () => ({ messages: [original] }),
+  );
+  assert.ok(nextTurn.messages.some((m) => m.source && m.source.kind === 'plugin:workflow-gate:opening-format'));
 });
 
 test('a real tool call clears the opening-only guard', () => {

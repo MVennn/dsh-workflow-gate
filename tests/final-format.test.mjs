@@ -26,13 +26,19 @@ const FULL_FINAL = [
   '',
   '- 在 `lib/turn-anchor.js:121` 补最终答复格式门禁，并回读验证结果。',
   '',
+  '---',
+  '',
   '## 验证证据',
   '',
   '- `node tools/ci/check.mjs`：exit 0，测试全部通过。',
   '',
+  '---',
+  '',
   '## 边界/未验证',
   '',
   '- 当前宿主进程尚未重载。',
+  '',
+  '---',
   '',
   '## 过程',
   '',
@@ -45,8 +51,6 @@ const OPENING = [
   '> 先把格式门禁补上并验证。',
   '',
   '---',
-  '',
-  '## 开工表',
   '',
   '| 项 | 值 |',
   '| --- | --- |',
@@ -97,11 +101,72 @@ test('finalFormatIssues requires G5 sections in order for tool turns', () => {
   assert.match(finalFormatIssues(onlyUnverified, { requireSections: true })[0], /验证证据/);
 });
 
+test('finalFormatIssues requires an independent --- before every later section', () => {
+  const noDividerBeforeEvidence = FULL_FINAL.replace('\n---\n\n## 验证证据', '\n## 验证证据');
+  assert.deepEqual(finalFormatIssues(noDividerBeforeEvidence, { requireSections: true }), ['区块「验证证据」前须用独立 "---" 分隔']);
+  const noDividerBeforeBoundary = FULL_FINAL.replace('\n---\n\n## 边界/未验证', '\n## 边界/未验证');
+  assert.deepEqual(finalFormatIssues(noDividerBeforeBoundary, { requireSections: true }), ['区块「边界/未验证」前须用独立 "---" 分隔']);
+  const noDividerBeforeProcess = FULL_FINAL.replace('\n---\n\n## 过程', '\n## 过程');
+  assert.deepEqual(finalFormatIssues(noDividerBeforeProcess, { requireSections: true }), ['区块「过程」前须用独立 "---" 分隔']);
+  const inlineMarker = FULL_FINAL.replace('\n---\n\n## 验证证据', '\n文字 ---\n\n## 验证证据');
+  assert.deepEqual(finalFormatIssues(inlineMarker, { requireSections: true }), ['区块「验证证据」前须用独立 "---" 分隔']);
+  const noBlankBeforeDivider = FULL_FINAL.replace('\n\n---\n\n## 验证证据', '\n---\n\n## 验证证据');
+  assert.deepEqual(finalFormatIssues(noBlankBeforeDivider, { requireSections: true }), ['区块「验证证据」前须用独立 "---" 分隔']);
+  const noBlankAfterDivider = FULL_FINAL.replace('\n\n---\n\n## 验证证据', '\n\n---\n## 验证证据');
+  assert.deepEqual(finalFormatIssues(noBlankAfterDivider, { requireSections: true }), ['区块「验证证据」前须用独立 "---" 分隔']);
+
+  const split = [
+    '# 标题', '', '> 横幅', '', '---', '',
+    '## 结论', '无', '',
+    '---', '',
+    '## 改动', 'lib/a.js:1', '',
+    '---', '',
+    '## 验证证据', 'exit 0', '',
+    '---', '',
+    '## 边界/未验证', '无', '',
+    '---', '',
+    '## 过程', '无',
+  ].join('\n');
+  assert.deepEqual(finalFormatIssues(split, { requireSections: true }), []);
+  assert.deepEqual(
+    finalFormatIssues(split.replace('\n---\n\n## 改动', '\n## 改动'), { requireSections: true }),
+    ['区块「改动」前须用独立 "---" 分隔'],
+  );
+});
+
+test('finalFormatIssues ignores headings inside fenced code blocks', () => {
+  const fencedExample = [
+    '# 标题', '', '> 横幅', '', '---', '',
+    '## 结论与改动', '示例：', '\x60\x60\x60markdown',
+    '## 验证证据', '', '---', '', '## 边界/未验证', '', '---', '', '## 过程', '\x60\x60\x60', '',
+    '---', '',
+    '## 验证证据', 'exit 0', '',
+    '---', '',
+    '## 边界/未验证', '无', '',
+    '---', '',
+    '## 过程', '无',
+  ].join('\n');
+  assert.deepEqual(finalFormatIssues(fencedExample, { requireSections: true }), []);
+
+  const fencedDecoy = [
+    '# 标题', '', '> 横幅', '', '---', '',
+    '## 结论与改动', '示例：', '\x60\x60\x60markdown', '---', '', '## 验证证据', '', '---', '', '## 边界/未验证', '', '---', '', '## 过程', '\x60\x60\x60', '',
+    '仍缺分隔线',
+    '## 验证证据', 'exit 0', '',
+    '---', '',
+    '## 边界/未验证', '无', '',
+    '---', '',
+    '## 过程', '无',
+  ].join('\n');
+  assert.deepEqual(finalFormatIssues(fencedDecoy, { requireSections: true }), ['区块「验证证据」前须用独立 "---" 分隔']);
+});
+
 test('finalRepairText carries the missing issue and a copyable skeleton', () => {
   const full = finalRepairText(['横幅后须用独立 "---" 分隔'], 2, true);
   assert.match(full, /第 2 次修正/);
   assert.match(full, /横幅后须用独立/);
   assert.match(full, /## 验证证据/);
+  assert.match(full, /---\n\n## 验证证据/);
   assert.match(full, /不要重做已完成工作/);
   const light = finalRepairText(['首字符须是 "# " 一级标题'], 1, false);
   assert.match(light, /## 结论/);
@@ -176,6 +241,23 @@ test('tool turns require the full G5 skeleton, and valid full replies pass', () 
 
   event(session, assistant(FULL_FINAL));
   stopping(agent, 8);
+  assert.equal(steers.length, 1);
+});
+
+test('turn-stopping steers a final reply missing a section divider and accepts the fix', () => {
+  const { event, stopping } = setupGuard();
+  const { session, agent, steers } = setupSession();
+
+  const missingDivider = FULL_FINAL.replace('\n---\n\n## 验证证据', '\n## 验证证据');
+  event(session, toolCall(12));
+  event(session, assistant(missingDivider));
+  stopping(agent, 12);
+  assert.equal(steers.length, 1);
+  assert.equal(steers[0].source.kind, 'plugin:workflow-gate:final-format');
+  assert.match(steers[0].content[0].text, /区块「验证证据」前须用独立 "---" 分隔/);
+
+  event(session, assistant(FULL_FINAL));
+  stopping(agent, 12);
   assert.equal(steers.length, 1);
 });
 
