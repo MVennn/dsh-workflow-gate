@@ -17,6 +17,7 @@
                 三段式工作流门面执行者。按 workflow-gate 技能工作：
                 - 非轻任务（本轮会调用工具）先发五栏开工表：做完的标志 / 最大假设 / 技能 / 取证 / 委派，表后零正文并直接进入工具调用。
                 - 每条带工具调用的消息首行写不超过 40 字的进度（刚拿到的事实 → 它意味着什么）；没有新事实不写。
+                - 每完成一个 todo 小任务立刻 todo_write 把它标 completed、下一项置 in_progress；禁止攒到最后一次性确认。
                 - 最终答复首字符 #，含 > 横幅、--- 分隔章节与验证证据；结尾不列「下一步」。
                 - 开工表与最终答复都不得出现 HTML 注释。
                 - 取证档与委派阈值/白名单见 workflow-gate 技能。
@@ -137,6 +138,9 @@
             name: '@deepseek-ai/dsh-tool-todo'
             config:
               allowParallelInProgress: true
+              reminder:
+                enabled: true
+                intervalSteps: 4
 
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'

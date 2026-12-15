@@ -1,0 +1,244 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { finalFormatIssues, finalRepairText } from '../lib/anchor-text.js';
+import { applyTurnStopGuard, installTurnAnchor } from '../lib/turn-anchor.js';
+
+const LIGHT_FINAL = [
+  '# 答案是 2',
+  '',
+  '> 1 + 1 = 2',
+  '',
+  '---',
+  '',
+  '## 结论',
+  '',
+  '答案是 **2**。',
+].join('\n');
+
+const FULL_FINAL = [
+  '# 修复最终答复格式门禁',
+  '',
+  '> 不合规的最终答复会在收尾被拦下并自动修正。',
+  '',
+  '---',
+  '',
+  '## 结论与改动',
+  '',
+  '- 在 `lib/turn-anchor.js:121` 补最终答复格式门禁，并回读验证结果。',
+  '',
+  '## 验证证据',
+  '',
+  '- `node tools/ci/check.mjs`：exit 0，测试全部通过。',
+  '',
+  '## 边界/未验证',
+  '',
+  '- 当前宿主进程尚未重载。',
+  '',
+  '## 过程',
+  '',
+  '- 定位缺口 → 补门禁与测试 → 跑仓库检查。',
+].join('\n');
+
+const OPENING = [
+  '# 排查最终回复',
+  '',
+  '> 先把格式门禁补上并验证。',
+  '',
+  '---',
+  '',
+  '## 开工表',
+  '',
+  '| 项 | 值 |',
+  '| --- | --- |',
+  '| 做完的标志 | 修复门禁并通过检查 |',
+  '| 最大假设 | 收尾没有格式校验 |',
+  '| 技能 | workflow-gate |',
+  '| 取证 | A 免搜 |',
+  '| 委派 | 反向否决未命中 |',
+].join('\n');
+
+test('finalFormatIssues accepts light and full G5 replies, including CRLF', () => {
+  assert.deepEqual(finalFormatIssues(LIGHT_FINAL), []);
+  assert.deepEqual(finalFormatIssues(FULL_FINAL), []);
+  assert.deepEqual(finalFormatIssues(FULL_FINAL.replaceAll('\n', '\r\n'), { requireSections: true }), []);
+});
+
+test('finalFormatIssues rejects missing title, banner, rule, or conclusion body', () => {
+  assert.deepEqual(finalFormatIssues('已完成。'), ['首字符须是 "# " 一级标题']);
+  assert.match(finalFormatIssues('  # 标题\n\n> 横幅\n\n---\n\n正文')[0], /首字符/);
+  assert.match(finalFormatIssues('## 结论\n\n> 横幅\n\n---\n\n正文')[0], /首字符/);
+  assert.match(finalFormatIssues('# 标题\n\n---\n\n正文')[0], /横幅/);
+  assert.match(finalFormatIssues('# 标题\n\n> 横幅\n\n## 结论\n正文')[0], /---/);
+  assert.match(finalFormatIssues('# 标题\n\n> 横幅\n\n---\n\n   ')[0], /结论正文/);
+});
+
+test('finalFormatIssues requires G5 sections in order for tool turns', () => {
+  assert.deepEqual(finalFormatIssues(FULL_FINAL, { requireSections: true }), []);
+  const noProcess = FULL_FINAL.replace('## 过程', '## 备注');
+  assert.match(finalFormatIssues(noProcess, { requireSections: true })[0], /过程/);
+
+  const outOfOrder = [
+    '# 标题', '', '> 横幅', '', '---', '',
+    '## 结论', '无',
+    '## 验证证据', 'exit 0',
+    '## 改动', 'lib/a.js:1',
+    '## 边界/未验证', '无',
+    '## 过程', '无',
+  ].join('\n');
+  assert.match(finalFormatIssues(outOfOrder, { requireSections: true })[0], /收尾骨架缺少或错序/);
+
+  const onlyUnverified = [
+    '# 标题', '', '> 横幅', '', '---', '',
+    '## 结论', '无',
+    '## 改动', '无',
+    '## 边界/未验证', '未验证',
+    '## 过程', '无',
+  ].join('\n');
+  assert.match(finalFormatIssues(onlyUnverified, { requireSections: true })[0], /验证证据/);
+});
+
+test('finalRepairText carries the missing issue and a copyable skeleton', () => {
+  const full = finalRepairText(['横幅后须用独立 "---" 分隔'], 2, true);
+  assert.match(full, /第 2 次修正/);
+  assert.match(full, /横幅后须用独立/);
+  assert.match(full, /## 验证证据/);
+  assert.match(full, /不要重做已完成工作/);
+  const light = finalRepairText(['首字符须是 "# " 一级标题'], 1, false);
+  assert.match(light, /## 结论/);
+  assert.doesNotMatch(light, /## 验证证据/);
+});
+
+function setupGuard() {
+  const handlers = new Map();
+  const ctx = {
+    on(name, fn) {
+      const list = handlers.get(name) || [];
+      list.push(fn);
+      handlers.set(name, list);
+    },
+  };
+  applyTurnStopGuard(ctx);
+  return {
+    handlers,
+    event(session, event) {
+      for (const fn of handlers.get('session/event') || []) fn(session, event);
+    },
+    stopping(agent, turn) {
+      for (const fn of handlers.get('agent/turn-stopping') || []) fn({ agent, turn });
+    },
+  };
+}
+
+function setupSession() {
+  const session = { id: 's-final-format' };
+  const steers = [];
+  return { session, steers, agent: { session, steer(message) { steers.push(message); } } };
+}
+
+const assistant = (text) => ({
+  type: 'assistant/message',
+  data: { message: { role: 'assistant', content: [{ type: 'text', text }] } },
+});
+
+const toolCall = (turn) => ({
+  type: 'tool/call',
+  data: { turn, step: 1, callId: 'call-1', name: 'read', arguments: '{}' },
+});
+
+test('turn-stopping repairs a bare final reply and accepts the corrected answer', () => {
+  const { event, stopping } = setupGuard();
+  const { session, agent, steers } = setupSession();
+
+  event(session, assistant('已完成，改好了。'));
+  stopping(agent, 1);
+  assert.equal(steers.length, 1);
+  assert.equal(steers[0].role, 'user');
+  assert.equal(steers[0].source.kind, 'plugin:workflow-gate:final-format');
+  assert.match(steers[0].content[0].text, /收尾格式门禁 · 第 1 次修正/);
+  assert.match(steers[0].content[0].text, /首字符/);
+  assert.match(steers[0].content[0].text, /## 结论/);
+
+  event(session, assistant(LIGHT_FINAL));
+  stopping(agent, 1);
+  assert.equal(steers.length, 1);
+});
+
+test('tool turns require the full G5 skeleton, and valid full replies pass', () => {
+  const { event, stopping } = setupGuard();
+  const { session, agent, steers } = setupSession();
+
+  event(session, toolCall(8));
+  event(session, assistant(LIGHT_FINAL));
+  stopping(agent, 8);
+  assert.equal(steers.length, 1);
+  assert.match(steers[0].content[0].text, /收尾骨架缺少或错序：改动/);
+  assert.match(steers[0].content[0].text, /## 验证证据/);
+
+  event(session, assistant(FULL_FINAL));
+  stopping(agent, 8);
+  assert.equal(steers.length, 1);
+});
+
+test('final repair is capped at two steers per turn', () => {
+  const { event, stopping } = setupGuard();
+  const { session, agent, steers } = setupSession();
+
+  event(session, toolCall(9));
+  event(session, assistant('第一版仍缺格式'));
+  stopping(agent, 9);
+  event(session, assistant('第二版仍缺格式'));
+  stopping(agent, 9);
+  event(session, assistant('第三版仍缺格式'));
+  stopping(agent, 9);
+
+  assert.equal(steers.length, 2);
+  assert.match(steers[0].content[0].text, /第 1 次修正/);
+  assert.match(steers[1].content[0].text, /第 2 次修正/);
+});
+
+test('opening restatement still uses its own auto-continue guard', () => {
+  const { event, stopping } = setupGuard();
+  const { session, agent, steers } = setupSession();
+
+  event(session, assistant(OPENING));
+  stopping(agent, 10);
+  assert.equal(steers.length, 1);
+  assert.equal(steers[0].source.kind, 'plugin:workflow-gate:turn-stopping');
+  assert.match(steers[0].content[0].text, /开工复述已收到/);
+});
+
+test('pending final repair suppresses the next progress anchor', async () => {
+  const handlers = new Map();
+  const ctx = {
+    on(name, fn) {
+      const list = handlers.get(name) || [];
+      list.push(fn);
+      handlers.set(name, list);
+    },
+  };
+  installTurnAnchor(ctx);
+  const { session, agent, steers } = setupSession();
+  const emit = (type, payload) => { for (const fn of handlers.get(type) || []) fn(payload); };
+  const emitSessionEvent = (event) => {
+    for (const fn of handlers.get('session/event') || []) fn(session, event);
+  };
+  const preStep = handlers.get('agent/pre-step')[0];
+  const original = { id: 'u-1', role: 'user', content: [{ type: 'text', text: '直接回答即可' }], source: { kind: 'user' } };
+
+  emitSessionEvent(assistant('未按模板的答复'));
+  emit('agent/turn-stopping', { agent, turn: 11 });
+  assert.equal(steers.length, 1);
+
+  const messages = [original, steers[0]];
+  const decision = { messages };
+  const payload = { agent, messages: [original], step: 2, turn: 11 };
+  const repaired = await preStep(payload, async () => decision);
+  assert.equal(repaired, decision);
+  assert.ok(!repaired.messages.some((m) => m.source && m.source.kind === 'plugin:workflow-gate:progress'));
+
+  const normal = await preStep(
+    { agent, messages: [original], step: 2, turn: 12 },
+    async () => ({ messages: [original] }),
+  );
+  assert.equal(normal.messages.at(-1).source.kind, 'plugin:workflow-gate:progress');
+});
