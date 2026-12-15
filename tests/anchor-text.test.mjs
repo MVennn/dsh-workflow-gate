@@ -19,6 +19,18 @@ test('final-answer slots carry light definitions, not hard thresholds', () => {
   assert.ok(repair.includes('怎么走到的：关键步骤与决定，从简，不复述结论'));
 });
 
+test('opening restatement slots carry light definitions, not hard thresholds', () => {
+  const skill = readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8');
+  const anchor = anchorText(1, '');
+  const guidance = WORKFLOW_GUIDANCE;
+  for (const text of [skill, anchor]) {
+    for (const needle of ['本轮话题标签', '不写做法/结论', '本轮要办成什么', '不是已发生的结果']) assert.ok(text.includes(needle), 'missing opening hint: ' + needle);
+  }
+  assert.ok(skill.includes('开工复述见 §1'));
+  assert.ok(anchor.includes('开工复述槽位：标题=本轮话题标签'));
+  assert.ok(guidance.includes('开工复述槽位：标题=本轮话题标签'));
+});
+
 test('rule anchor explains gates for the turn', () => {
   const s = anchorText(3, '上一轮无遗漏');
   assert.match(s, /第 3 轮/);

@@ -42,11 +42,13 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
   // 2026-12-15 新增「边界/未验证」语义定义，SKILL body 4550→4800、raw 4650→4900，规则锚/guidance/完整修正随之小幅上调；
   // 2026-12-15 新增最终答复槽位轻定义（标题/横幅/结论与改动/验证证据/过程）：SKILL raw 4836→5119、body 4751→5034，
   // guidance 1295→1333 / 1466→1504，规则锚 801→880 / 973→1052、上一轮锚 840→919、完整修正 351→375，上限按实测上调（记于 CHANGELOG/DETAIL）。
+  // 2026-12-15 新增开工复述槽位轻定义（标题/横幅，正本 SKILL §1）：SKILL raw 5119→5228、body 5034→5143，
+  // guidance 1333→1402 / 1504→1573，规则锚 880→949 / 1052→1121、上一轮锚 919→988，上限按实测上调（记于 CHANGELOG/DETAIL）；完整修正未变。
   // 超出时先精炼文案，确属新口径再带理由上调并记入 CHANGELOG/DETAIL。
   const budgets = {
-    guidanceStd: 1350, guidancePtc: 1520, persona: 300, planMode: 1750,
-    anchorStd: 895, anchorPtc: 1070, anchorPrev: 940, progress: 150, progressSilent: 165,
-    todo: 77, ptcRule: 175, repairLight: 170, repairFull: 385, skillRaw: 5200, skillBody: 5100,
+    guidanceStd: 1420, guidancePtc: 1590, persona: 300, planMode: 1750,
+    anchorStd: 965, anchorPtc: 1140, anchorPrev: 1005, progress: 150, progressSilent: 165,
+    todo: 77, ptcRule: 175, repairLight: 170, repairFull: 385, skillRaw: 5250, skillBody: 5165,
   };
   for (const [key, max] of Object.entries(budgets)) {
     assert.ok(measured[key] > 0 && measured[key] <= max, key + ' prompt grew past budget: ' + measured[key] + ' > ' + max);
