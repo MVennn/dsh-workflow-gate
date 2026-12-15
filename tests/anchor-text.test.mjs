@@ -1,8 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { anchorText, progressText, TODO_CONFIRM_RULE } from '../lib/anchor-text.js';
+import { anchorText, progressText, finalRepairText, TODO_CONFIRM_RULE } from '../lib/anchor-text.js';
 import { WORKFLOW_GUIDANCE } from '../lib/index.js';
+
+test('final-answer slots carry light definitions, not hard thresholds', () => {
+  const skill = readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8');
+  const anchor = anchorText(1, '');
+  const guidance = WORKFLOW_GUIDANCE;
+  for (const text of [skill, anchor]) {
+    for (const needle of ['话题标签', '不写结论', '一句话主结论', '真跑过', '从简']) assert.ok(text.includes(needle), 'missing slot hint: ' + needle);
+  }
+  assert.match(skill, /给方向，不设字数门槛/);
+  assert.match(skill, /交付物本身/);
+  assert.ok(skill.includes('轻任务 `## 结论` 同结论与改动'));
+  assert.ok(guidance.includes('标题写话题不写结论'));
+  const repair = finalRepairText(['横幅后须用独立 "---" 分隔'], 2, true);
+  assert.ok(repair.includes('怎么走到的：关键步骤与决定，从简，不复述结论'));
+});
 
 test('rule anchor explains gates for the turn', () => {
   const s = anchorText(3, '上一轮无遗漏');
@@ -101,4 +116,25 @@ test('G4 delegation gate defaults to splitting with one owner and bounded retrie
     assert.doesNotMatch(text, /反向否决未命中|命中：<六类短名>|命中：<三白名单>|先反向否决|三白名单/);
     assert.doesNotMatch(text, /≥6 次工具/);
   }
+});
+
+test('boundary section means only what this round evidence does not cover', () => {
+  const skill = readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8');
+  const anchor = anchorText(1, '');
+  for (const text of [skill, anchor, WORKFLOW_GUIDANCE]) {
+    assert.match(text, /还没被[^\n]{0,8}验证证据[^\n]{0,4}撑住/);
+    assert.match(text, /全有证据写\s*[「`]无[」`]/);
+  }
+  assert.match(skill, /只答一件事：本轮「结论与改动」里哪些话还没被本轮「验证证据」撑住/);
+  assert.match(skill, /没验证的点 \+ 原因 \+ 会影响什么/);
+  assert.match(skill, /只收四类/);
+  assert.match(skill, /做了但只读了代码\/文档没执行/);
+  assert.match(skill, /只测了部分路径\/分支\/平台\/样本/);
+  assert.match(skill, /环境或权限不允许实测/);
+  assert.match(skill, /沿用旧证据本轮没重跑/);
+  assert.match(skill, /不写泛泛的项目局限、后续建议、可选优化、不敢动\/没顺手做的事/);
+  assert.match(skill, /本轮没做但该做的事（归 `\[待补: …\]`）/);
+  for (const text of [anchor, WORKFLOW_GUIDANCE]) assert.match(text, /只写本轮结论还没被验证证据撑住的部分/);
+  const repair = finalRepairText(['横幅后须用独立 "---" 分隔'], 2, true);
+  assert.match(repair, /只写本轮结论还没被验证证据撑住的部分：没验证的点 \+ 原因 \+ 会影响什么；全有证据写「无」/);
 });
