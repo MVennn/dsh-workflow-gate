@@ -1,5 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validate } from '../tools/validate.mjs';
+import { checkFacade } from '../tools/ci/check.mjs';
 
-test('repository facade validates', () => { assert.deepEqual(validate(), []); });
+test('repository facade validates', () => { assert.deepEqual(checkFacade(), []); });

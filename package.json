@@ -26,7 +26,6 @@
     "tests",
     "cordis.patch.yml",
     "README.md",
-    "README.zh.md",
     "CHANGELOG.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
@@ -34,7 +33,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "validate": "node tools/validate.mjs",
+    "check": "node tools/ci/check.mjs",
     "test": "node --test tests/validate.test.mjs"
   },
   "keywords": [
