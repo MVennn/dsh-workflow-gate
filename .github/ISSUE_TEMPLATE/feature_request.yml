@@ -1,0 +1,23 @@
+name: 功能建议
+description: 提出 dsh-yg-workflow 的新能力或规则调整
+labels: [enhancement]
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 场景
+      description: 你在什么使用场景下遇到了什么缺口？
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望
+      description: 希望看到的结果是什么？
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 备选方案
+      description: 你考虑过哪些替代做法？

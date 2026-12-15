@@ -1,0 +1,43 @@
+name: 问题反馈
+description: 报告 dsh-yg-workflow 的运行异常
+labels: [bug]
+body:
+  - type: textarea
+    id: phenomenon
+    attributes:
+      label: 现象
+      description: 看到了什么异常？
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: "1. ...\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: input
+    id: dsh-version
+    attributes:
+      label: DSH 版本
+      description: 在 DSH 的关于页或设置里查看版本号
+    validations:
+      required: true
+  - type: textarea
+    id: self-check
+    attributes:
+      label: 相关自检命令输出
+      description: 例如 node tools/ci/check.mjs 的输出
+      render: shell
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: 截图
+      description: 粘贴截图或图片链接（可选）
+  - type: checkboxes
+    id: latest
+    attributes:
+      label: 已确认
+      options:
+        - label: 已在最新 main 分支上复现
+          required: true

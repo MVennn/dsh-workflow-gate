@@ -1,63 +1,80 @@
-# dsh-yg-workflow
+<div align="center">
 
-> A three-stage workflow facade for DeepSeekRuntime (DSH): opening restatement → progress line → final answer.
+  <img src="https://raw.githubusercontent.com/MVennn/dsh-yg-workflow/main/assets/logo.png" width="128" alt="dsh-yg-workflow logo">
 
-English · [简体中文](README.zh.md) · [Docs](docs/README.md) · [Changelog](CHANGELOG.md)
+  <h1>dsh-yg-workflow</h1>
 
-## What it is
+  <p>给 YG 的 DSH 会话装上一套三段式工作门面：开工复述、进度句、最终答复。</p>
 
-`dsh-yg-workflow` is a DSH bundle that packages YG's personal workflow as one installable unit:
-an agent preset (`yg-workflow`), a bundled `workflow-gate` skill, and a small host plugin that injects a short reminder.
-It is forked from `dsh-engineering-workflow` and its upstream workflow files were replaced entirely.
+  <p><a href="https://github.com/MVennn/dsh-yg-workflow/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MVennn/dsh-yg-workflow/ci.yml?branch=main" alt="CI"></a> <a href="https://github.com/MVennn/dsh-yg-workflow/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MVennn/dsh-yg-workflow" alt="License"></a> <img src="https://img.shields.io/badge/DSH-%5E0.3.0--rc.2-4f46e5" alt="DSH ^0.3.0-rc.2"> <img src="https://img.shields.io/badge/version-0.1.0-16a34a" alt="version 0.1.0"></p>
+</div>
 
-## Features
+## 这是什么
 
-- **Opening restatement**: five fixed rows — 做完的标志 / 最大假设 / 技能 / 取证 / 委派 — to decide search tier, delegation, and the done criterion.
-- **Progress line**: every tool-call message starts with one short fact → meaning sentence.
-- **Final answer**: `#` title, banner, `---` separated sections, verification evidence; no next-step section.
-- **DSH 0.3.0-rc.2**: bundle patch declares the preset directly via `@deepseek-ai/dsh-agent-preset`; no host files are patched.
+dsh-yg-workflow 是 DSH 的本地 bundle，为当前 profile 增加一个名为「YG 工作流门面」的 agent preset。
+它把开工复述、进度句和最终答复的语言规则写进宿主提示，并用包内 skill 提供完整规则与模板。
+它面向使用 DSH 0.3.0-rc.2 的 YG 工作流：不替换 DSH 本体，也不动你现有的 `~/.dsh` 流水线配置。
+它只负责会话门面，不提供模型、工具、网关或新的运行环境。
 
-## Install
+## 环境要求
 
-Requires DSH `^0.3.0-rc.2`.
+- DSH `^0.3.0-rc.2`；其他版本请先在测试 profile 验证。
+- Windows、macOS 或 Linux 上的 DSH 桌面端或 Web 端。
+- 本地运行仓库检查需要 Node 22+；不需要安装 npm 运行依赖。
+- 预设只引用 DSH 内置插件行，不依赖外部插件包。
+- 当前支持级别：已在 DSH 0.3.0-rc.2 上完成静态校验；真实会话加载仍建议先在测试 profile 验证。
 
-1. Add this checkout (package `dsh-yg-workflow`) as a local DSH bundle — `package.json` declares `dsh.bundle.patch: ./cordis.patch.yml`.
-2. Start a new session and pick the preset **YG 工作流门面** (`yg-workflow`).
-3. Existing sessions keep their old preset revision; verify in a fresh session.
+## 安装
 
-## Quick start
+1. 在 DSH 0.3.0-rc.2 的当前 profile 里，把本仓库作为本地 bundle 加载；它会应用 `cordis.patch.yml`，注册宿主插件 `yg-workflow-gate` 和 preset `yg-workflow`。
+2. 新建会话，在 agent preset 里选择「YG 工作流门面」。
+3. 发送任意任务；正常情况下首条回复应以开工复述开头（标题、横幅、分隔线、开工表）。
 
-Once the preset is selected, the assistant opens any tool-using turn with the five-row 开工表, writes one progress line per tool step, and closes with the final-answer skeleton. The complete rules live in the bundled `workflow-gate` skill.
+仓库当前还没有发布到 npm 或 dsh-market；上架后这里会换成一行安装命令。
+安装成功后，新会话的预设列表里应出现「YG 工作流门面」，且第一条回复带五栏开工表。
+本包只新增预设与宿主提示；不改 DSH 安装目录，也不替换现有 `~/.dsh` 配置。
 
-## Configuration
+## 效果
 
-None. The host plugin injects its guidance unconditionally (system-prompt section `plugin:yg-workflow`, order 160) when the bundle is enabled; the preset carries the persona and the bundled skill.
+- 每轮第一个工具调用前先出现开工表：做完的标志、最大假设、技能、取证、委派。
+- 只读评价档（0 次工具调用、0 写 0 改）免开复述表，只保留进度行与格式门禁。
+- 工具调用之间只有一句不超过 40 字的进度句；阶段边界才更新任务清单。
+- 最终答复以 `#` 开头，先给结论，再给验证证据与过程，发送前还要过格式门禁。
+- 门面规则不依赖 `~/.dsh/prompt-inject.md` 或 `~/.dsh/skills` 的本地旧配置。
 
-## Repository layout
+完整口径见 [workflow-gate 规则](https://github.com/MVennn/dsh-yg-workflow/blob/main/skills/workflow-gate/SKILL.md) 与 [机制说明](https://github.com/MVennn/dsh-yg-workflow/blob/main/docs/DETAIL.md)。
 
-```text
-cordis.patch.yml        bundle patch: host plugin + agent preset (16 plugin rows)
-lib/index.js            host plugin: systemPrompt.section injection
-skills/workflow-gate/   full workflow rules, templates and delegation thresholds
-docs/                   architecture and removal notes
-tools/validate.mjs      repository facade/contract validator
-tests/                  node:test checks
-assets/                 icon + social preview
-```
+## 卸载
 
-## Development
+1. 在当前 profile 中停用或移除 `dsh-yg-workflow` bundle。
+2. 新建会话，确认预设列表里不再出现「YG 工作流门面」。
+3. 本包不改 DSH 安装目录和 `~/.dsh` 里的既有文件；要清理时删除本仓库目录即可。
 
-```powershell
-npm test
-npm run validate
-```
+卸载后，旧会话保持原样；只有新建会话才会缺少这个预设，需要时重新加载本目录即可恢复。
 
-## Boundaries
+## 备用模式（CDP）
 
-- It composes DSH's own tools (bash/pwsh/fs/jobs/goal/planning/compaction/delegation/ask-user/todo/web/skill); it does not replace the DSH runtime.
-- It does not patch host files and does not read `~/.dsh/tools` or `~/.dsh/skills`.
-- Its host prompt section applies to every preset while enabled; disable or uninstall the bundle to remove it.
+不适用：本包是 DSH 服务端 bundle，不经过 Chrome CDP，也没有 CDP 备用模式。
+若加载异常，先按「反馈」一节收集版本、报错和截图，再在 profile 里切回其他预设。
 
-## License & provenance
+## 反馈
 
-MIT. Fork of [dsh-engineering-workflow](https://github.com/82c86b8z86-stack/dsh-engineering-workflow); original `LICENSE` retained, see [NOTICE.md](NOTICE.md).
+- [提交 Issue](https://github.com/MVennn/dsh-yg-workflow/issues/new/choose)：bug 请带上 DSH 版本、复现步骤、相关自检命令输出和截图。
+- 贡献前读 [CONTRIBUTING.md](https://github.com/MVennn/dsh-yg-workflow/blob/main/CONTRIBUTING.md)。
+- 安全相关请按 [SECURITY.md](https://github.com/MVennn/dsh-yg-workflow/blob/main/SECURITY.md) 私下报告。
+- 提问前先附上 `node tools/ci/check.mjs` 的输出，能省掉来回确认。
+
+## 免责声明
+
+非官方项目，与 DeepSeek 无关联。
+按现状提供，不附带任何明示或暗示的担保；使用前请自行评估对现有 DSH profile 的影响。
+本仓库不收集遥测数据；安装前请自行备份 profile 与相关配置。
+
+## 开源鸣谢
+
+本仓库 fork 自 [82c86b8z86-stack/dsh-engineering-workflow](https://github.com/82c86b8z86-stack/dsh-engineering-workflow)（MIT），保留其许可与来源声明。
+插件接口与运行环境来自 DeepSeekRuntime；感谢上游作者的工作。
+
+## 许可证
+
+[MIT](https://github.com/MVennn/dsh-yg-workflow/blob/main/LICENSE)
