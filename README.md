@@ -42,8 +42,10 @@ dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名�
 - 最终答复以 `#` 开头，按模板输出标题、横幅、分隔线与收尾骨架，发送前还要过格式门禁；本插件在收尾检查可见结构，不合规时自动回注修正并续轮（同一轮最多 2 次）。
 - 门面规则不读取本机旧配置、不依赖私有路径或外部脚本。
 - 开工前过技能门（G1）、取证门（G3）与委派门（G4）；收尾跑验证门（G5）。
+- 委派门默认「能拆就派」：有可独立推进并单独验收的分片、成批只读取证、≥2 个独立目标或需多视角即可派，预计主线 ≥4 次工具调用且有可并行外包块也派；只留单步即够、强依赖不可拆、写域重叠、宿主无子代理。委派格写 `派`/`不派`，派前用分工表做到一事一主、同写文件单写者，任务书带路径行号、死路与技能要求。
 - 规则是公开、无个人化路径的净室实现；宿主没有对应工具时降级为自检，不伪造工具。
 - 完成即确认：每完成一个 todo 小任务立刻 `todo_write` 标 completed 并推进下一项，不攒到收尾；锚点与宿主 todo 过期提醒（4 步）兜底。
+- Deep PTC 适配默认开启，可在「插件 → 三段式工作流门面 → 配置」或「设置 → 三段式工作流」的「Deep PTC 模式适配」开关关闭。开启时仅在 `deep-ptc` 会话：注册全局 `workflow-gate` 技能、提示通过一条 `run_code` 包住 `await tools.todo_write(...)` 等工具调用、规则锚追加 PTC 约束，并关闭本插件自己的进度锚，让 Deep PTC 原生提醒接管；关闭后回退普通文案与进度锚，非 `deep-ptc` 会话不受影响。
 
 完整口径见 [workflow-gate 规则](https://github.com/MVennn/dsh-workflow-gate/blob/main/skills/workflow-gate/SKILL.md) 与 [机制说明](https://github.com/MVennn/dsh-workflow-gate/blob/main/docs/DETAIL.md)。
 

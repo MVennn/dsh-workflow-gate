@@ -5,7 +5,7 @@
 - `package.json` 的 `dsh.bundle.patch` 指向 `cordis.patch.yml`；DSH `0.3.0-rc.2` 加载 bundle 时应用其中的两条 insert 行。
 - 一行注册宿主插件 `workflow-gate`；另一行用 `@deepseek-ai/dsh-agent-preset` 声明预设 `preset-workflow-gate`（显示名「三段式工作流门面」）。
 - preset 复用 DSH 自带的 16 个插件（persona、tool-*、planning、compaction、delegation、ask-user、todo、skill-filesystem 等）；`skill-filesystem` 指向包内 `skills/`。
-- 宿主插件 `lib/index.js` 用 `ctx.systemPrompt.section` 注入提示摘要，并调用 `lib/turn-anchor.js` 的 `installTurnAnchor(ctx)` 注册 `agent/pre-step` 规则锚/进度锚与 `turn-stopping` 续轮防护（开工复述、最终答复格式）；不是执行引擎。
+- 宿主插件 `lib/index.js` 用 `ctx.systemPrompt.section` 注入提示摘要，并调用 `lib/turn-anchor.js` 的 `installTurnAnchor(ctx, options)` 注册 `agent/pre-step` 规则锚/进度锚与 `turn-stopping` 续轮防护（开工复述、最终答复格式）；不是执行引擎。
 
 ## 规则映射
 
@@ -14,10 +14,18 @@
 | 技能选择（G1） | SKILL + 提示摘要 | 先查技能清单，命中先加载；没有匹配就声明无匹配 |
 | 门面可见（G2） | SKILL + 提示摘要 | 开工复述、五栏开工表、进度句、最终答复骨架（收尾拦截不合规） |
 | 取证（G3） | SKILL | A 免搜 / B 轻搜 / C 全搜；事实卡与免搜留痕 |
-| 委派（G4） | SKILL + 提示摘要 | 六类否决、≥2/≥2/≥6 阈值、三白名单、验收 |
+| 委派（G4） | SKILL + 提示摘要 | 默认「能拆就派」：独立分片/成批取证/多目标/≥4 次且可并行/多视角任一即可派；只留单步即够、强依赖不可拆、写域重叠或宿主无子代理不派；一事一主、分工表与任务书，失败打回原 owner |
 | 验证（G5） | SKILL + 提示摘要 + 收尾门禁 | 测试/检查 exit code、回读、失败项恢复、收尾格式校验 |
 | 自决与提问 | SKILL | 四例外自决、占位符继续、提问卡与 pending |
 | todo 完成即确认 | SKILL + 提示摘要 + 锚点 + preset | 每完成一项立刻 todo_write 标 completed 并推进下一项；禁止攒到收尾；tool-todo 开 reminder（intervalSteps: 4）兜底 |
+
+## Deep PTC 适配与设置开关
+
+- workflow-gate 的宿主行在顶层全局注册，选择 `deep-ptc` 会话仍会收到提示摘要、每轮规则锚与 `turn-stopping`；它自带的 preset 是独立的「三段式工作流门面」，不等于 Deep PTC。
+- `lib/ptc.js` 导出宿主 `Config`（`@deepseek-ai/schemastery` 可选 peer）：`deepPtcAdaptation` 默认 `true`、声明 `.volatile()` 热更新。`deepPtcAdaptationEnabled()` 读字段，`isDeepPtcSession()` 先问 `agentPresets.presetForSession(session)`，无结果再读 `session.header.agentPreset`，命中 `deep-ptc` 才启用适配。
+- 开关开启且当前会话是 `deep-ptc` 时：提示摘要换用 PTC 专用进度口径并追加 `PTC_ADAPTATION_RULE`；每轮规则锚也追加同一约束：唯一直接入口是 `run_code`，四件套后的首个 tool call 就是它，程序内先 `await tools.todo_write(...)`，其他用 `tools.*`；`turn-anchor` 保留 step 1 规则锚与最终答复门禁，但 step≥2 不再追加本插件进度锚，交给 Deep PTC 原生提醒；复述泄漏的续轮文案要求直接发真实的 `run_code`。
+- 同一开关控制全局 `skills` 运行时注册 `workflow-gate`（`source: runtime`，内容读自 `skills/workflow-gate/SKILL.md`），监听 `loader/volatile-update` 动态注册/撤销。Deep PTC 因而能在目录发现并加载完整规则；workflow-gate preset 原有的 scoped `skill-filesystem` 继续保留，按作用域覆盖。关闭时撤销全局注册并回退普通提示、进度锚与通用续轮文案；非 `deep-ptc` 会话不受影响。
+- Web 设置页在 `client.js`：`ctx.locale` 注册中英文字典，`ctx.configForms.get('workflow-gate')` 订阅配置，`whileServed` 时通过 `settings.section` 注册「三段式工作流」页；开关用 `form.mutate([{op: 'set', path: ['deepPtcAdaptation'], value}], revision)` 原子保存，由宿主写 profile，插件不自行改 `cordis.patch.yml`；插件行在 Plugins 页可打开同一配置。
 
 完整的表模板、阈值和收尾格式只在 `skills/workflow-gate/SKILL.md` 定义；`lib/index.js` 的字符串与 `cordis.patch.yml` 的 persona 只给摘要和指向，避免规则多处漂移。`lib/anchor-text.js` 的 `finalFormatIssues` 只校验可见结构（一级标题、`>` 横幅、`---`、结论正文；本轮有工具调用时再校验 G5 骨架关键词顺序），修正提示给出可照抄骨架，不评判证据真假或语义正确性。
 
@@ -26,7 +34,7 @@
 本仓库的规则是对一套本地 DSH 工作流实践的概念提炼与独立表达，不复制源文长段，不带个人标识、本机路径或私有脚本依赖。公共环境中：
 
 - 宿主没有技能、待办、提问卡、子代理或格式检查工具时，规则降级为提示词级自检，不伪造工具调用。
-- 不读取、不修改 `~/.dsh` 下的任何文件；不导入任何第三方依赖。
+- 不读取、不修改 `~/.dsh` 下的任何文件；不引入第三方 npm 运行时依赖；仅以 optional peer 使用宿主提供的 `@deepseek-ai/schemastery` 定义设置 schema，缺失时插件仍可加载。
 - 所有门禁以「宿主提供则优先使用」表达，不要求特定脚本路径存在。
 
 ## todo 完成即确认
@@ -45,6 +53,6 @@
 
 ## 兼容与验证
 
-- 要求 DSH `^0.3.0-rc.2`；无第三方运行时依赖，仓库检查用 Node 22+ 执行 `npm run check`。
+- 要求 DSH `^0.3.0-rc.2`；无第三方运行时依赖（设置 schema 仅用可选宿主 peer `@deepseek-ai/schemastery`），仓库检查用 Node 22+ 执行 `npm run check`。
 - 检查覆盖：全部 `.mjs` 的 `node --check`、README 11 节与 80–110 行、绝对链接、相对 Markdown 链接可解析、docs 索引无孤儿、必需文件与资产、`cordis.patch.yml` 关键行、测试。
 - 本地 bundle 加载步骤见 README「安装」；卸载时移除 bundle 并新建会话即可。

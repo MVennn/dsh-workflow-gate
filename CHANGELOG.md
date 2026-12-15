@@ -2,7 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+- Deep PTC 适配开关：`lib/ptc.js` 注册 `.volatile()` 配置 `deepPtcAdaptation`（默认开启）；开启时仅对 `deep-ptc` 会话提供 PTC 专用提示/规则锚、注册全局 runtime `workflow-gate` 技能，并把进度锚让给 Deep PTC 原生提醒；`turn-stopping` 的续轮文案同步说明在 `run_code` 里包装 `tools.todo_write(...)` 等调用。
+- 插件设置页：`client.js` + `locale/` 通过宿主 `configForms` 读写 `deepPtcAdaptation`，可在插件配置或设置页实时切换；新增 `tests/ptc-adaptation.test.mjs`。
+
 ### Changed
+- G4 委派门改为默认「能拆就派」：允许 1 块可独立验收的分片与成批只读取证直接触发，主线工具调用阈值 ≥6 调为 ≥4 且须可并行，去掉「单代理已够强」等主观否决；委派格改为 `派`/`不派` 二态，新增一事一主分工表、任务书五格、失败回打原 owner 与失联接手约定。
 - 子任务完成即确认：skill、宿主提示摘要、规则锚与进度锚统一要求每完成一个 todo 项立刻 `todo_write` 标 completed 并推进下一项，禁止攒到收尾一次性确认；preset 的 `tool-todo` 开启宿主过期提醒（`intervalSteps: 4`）兜底。
 - 将本地工作流的五门思路（技能、取证、委派、验证与自决）净室嵌入 `workflow-gate` skill 与宿主提示；不新增运行时依赖、不改 bundle 结构。
 - README 与设计说明补充规则映射、公共边界与降级约定。
@@ -12,6 +17,7 @@
 
 ### Fixed
 - 开工复述后误把 `run_code` 参数贴成正文 JSON 围栏：恢复迁移时遗漏的「必须发出真实 tool call、别把 run_code 贴成正文代码块」锚点约束，续轮提示明确正文 JSON 未执行，并补续轮回归测试。
+- 收尾自审修复 preset YAML：persona 前缀里的 G4 委派新行恢复缩进，并在 CI 增加 `prefix: |-` 块缩进检查，避免不合法的 YAML 混过门禁。
 
 ## [0.1.0] - 2026-12-15
 
