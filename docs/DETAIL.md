@@ -5,7 +5,7 @@
 - `package.json` 的 `dsh.bundle.patch` 指向 `cordis.patch.yml`；DSH `0.3.0-rc.2` 加载 bundle 时应用其中的两条 insert 行。
 - 一行注册宿主插件 `workflow-gate`；另一行用 `@deepseek-ai/dsh-agent-preset` 声明预设 `preset-workflow-gate`（显示名「三段式工作流门面」）。
 - preset 复用 DSH 自带的 16 个插件（persona、tool-*、planning、compaction、delegation、ask-user、todo、skill-filesystem 等）；`skill-filesystem` 指向包内 `skills/`。
-- 宿主插件 `lib/index.js` 只负责用 `ctx.systemPrompt.section` 注入一条提示摘要，不是执行引擎。
+- 宿主插件 `lib/index.js` 用 `ctx.systemPrompt.section` 注入提示摘要，并调用 `lib/turn-anchor.js` 的 `installTurnAnchor(ctx)` 注册 `agent/pre-step` 规则锚/进度锚与 `turn-stopping` 续轮防护；不是执行引擎。
 
 ## 规则映射
 
@@ -30,13 +30,13 @@
 
 ## 进度句插件联动
 
-- **本地已启用：`dsh-turn-anchor` 1.0.1** —— 通过 `agent/pre-step` 在首步注入规则锚、后续步注入进度锚；锚要求「首行一句话，≤40 字：本轮拿到的事实和它意味着什么；没有新事实不写；之后每条同此」。本插件与它语义对齐，不再重复注入提醒。
+- **已整合：`dsh-turn-anchor` 1.0.1 的机制** —— `lib/turn-anchor.js` 移植并通用化了它的 `agent/pre-step` 规则锚/后续进度锚、静默轮次计数与 `turn-stopping` 续轮防护，由 `lib/index.js` 的 `apply()` 调用 `installTurnAnchor(ctx)`；不导入 `@deepseek-ai/dsh-llm`，消息用字面量 `{ role: 'user', content, source }` 构造，避免依赖 profile 未安装的包。
 - **`dsh-progress-nudge` 0.3.0（buaaflyaway/dsh-progress-nudge）** —— 仅在连续静默工具轮达到阈值后注入提醒（文档默认 20 轮，阈值可配置），支持配置提示语与语言；但 `package.json` 的 `engines.dsh` 为 `>=0.2.0-rc.2 <0.3.0-0`，与当前 DSH `0.3.0-rc.2` 不匹配（实测 2026-12-15），本仓库暂不接入；上游支持 0.3.x 后可改用它的触发层。
 - **`dsh-todo-progress-guard` 1.0.2（D0ubleChess/dsh-todo-progress-guard）** —— MIT，负责 todo 同步与收口提醒，不是进度句插件；可作为可选补充，本仓库未强依赖。
-- 分工：提醒频率、静默计数、提示语言由宿主进度插件负责；本 skill 只规定进度句的句式、位置与禁止事项。同一会话避免同时启用多个同类提醒器，以免重复催促。
+- 分工：整合后提醒频率、静默计数与提示语言由 `workflow-gate` 内置锚点负责，本 skill 只规定句式、位置与禁止事项。若仍启用本地旧 `dsh-turn-anchor` 或兼容版 `dsh-progress-nudge`，请二选一，避免双份提醒。
 
 ## 兼容与验证
 
-- 要求 DSH `^0.3.0-rc.2`；仓库检查用 Node 22+ 执行 `npm run check`。
+- 要求 DSH `^0.3.0-rc.2`；无第三方运行时依赖，仓库检查用 Node 22+ 执行 `npm run check`。
 - 检查覆盖：全部 `.mjs` 的 `node --check`、README 11 节与 80–110 行、绝对链接、相对 Markdown 链接可解析、docs 索引无孤儿、必需文件与资产、`cordis.patch.yml` 关键行、测试。
 - 本地 bundle 加载步骤见 README「安装」；卸载时移除 bundle 并新建会话即可。

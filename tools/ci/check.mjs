@@ -11,7 +11,7 @@ const REQUIRED_FILES = [
   "docs/README.md", "docs/DETAIL.md", "assets/icon.svg", "assets/icon.png", "assets/icon.ico",
   "assets/logo.png", "assets/social-preview.png", ".github/workflows/ci.yml",
   ".github/ISSUE_TEMPLATE/bug_report.yml", ".github/ISSUE_TEMPLATE/feature_request.yml",
-  ".github/ISSUE_TEMPLATE/config.yml", "tools/ci/check.mjs", "tests/validate.test.mjs"
+  ".github/ISSUE_TEMPLATE/config.yml", "tools/ci/check.mjs", "tests/validate.test.mjs", "tests/anchor-text.test.mjs", "lib/turn-anchor.js", "lib/anchor-text.js"
 ];
 
 function read(rel) { return readFileSync(join(ROOT, rel), "utf8"); }
@@ -117,7 +117,7 @@ export function checkFacade() {
 function main() {
   const errors = checkFacade();
   for (const e of errors) console.error("[ci] " + e);
-  const test = spawnSync(process.execPath, ["--test", "tests/validate.test.mjs"], { cwd: ROOT, stdio: "inherit" });
+  const test = spawnSync(process.execPath, ["--test", "tests/validate.test.mjs", "tests/anchor-text.test.mjs"], { cwd: ROOT, stdio: "inherit" });
   if (test.status !== 0) console.error("[ci] tests failed with exit " + test.status);
   if (errors.length || test.status !== 0) process.exit(1);
   console.log("[ci] OK — facade, links, docs index, assets, syntax and tests are clean");

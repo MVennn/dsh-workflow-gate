@@ -34,7 +34,7 @@
   ],
   "scripts": {
     "check": "node tools/ci/check.mjs",
-    "test": "node --test tests/validate.test.mjs"
+    "test": "node --test tests/validate.test.mjs tests/anchor-text.test.mjs"
   },
   "keywords": [
     "dsh",
