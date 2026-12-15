@@ -1,19 +1,19 @@
 <div align="center">
 
-  <img src="https://raw.githubusercontent.com/MVennn/dsh-yg-workflow/main/assets/logo.png" width="128" alt="dsh-yg-workflow logo">
+  <img src="https://raw.githubusercontent.com/MVennn/dsh-workflow-gate/main/assets/logo.png" width="128" alt="dsh-workflow-gate logo">
 
-  <h1>dsh-yg-workflow</h1>
+  <h1>dsh-workflow-gate</h1>
 
-  <p>给 YG 的 DSH 会话装上一套三段式工作门面：开工复述、进度句、最终答复。</p>
+  <p>给 DSH 会话装上一套三段式工作门面：开工复述、进度句、最终答复。</p>
 
-  <p><a href="https://github.com/MVennn/dsh-yg-workflow/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MVennn/dsh-yg-workflow/ci.yml?branch=main" alt="CI"></a> <a href="https://github.com/MVennn/dsh-yg-workflow/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MVennn/dsh-yg-workflow" alt="License"></a> <img src="https://img.shields.io/badge/DSH-%5E0.3.0--rc.2-4f46e5" alt="DSH ^0.3.0-rc.2"> <img src="https://img.shields.io/badge/version-0.1.0-16a34a" alt="version 0.1.0"></p>
+  <p><a href="https://github.com/MVennn/dsh-workflow-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MVennn/dsh-workflow-gate/ci.yml?branch=main" alt="CI"></a> <a href="https://github.com/MVennn/dsh-workflow-gate/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MVennn/dsh-workflow-gate" alt="License"></a> <img src="https://img.shields.io/badge/DSH-%5E0.3.0--rc.2-4f46e5" alt="DSH ^0.3.0-rc.2"> <img src="https://img.shields.io/badge/version-0.1.0-16a34a" alt="version 0.1.0"></p>
 </div>
 
 ## 这是什么
 
-dsh-yg-workflow 是 DSH 的本地 bundle，为当前 profile 增加一个名为「YG 工作流门面」的 agent preset。
+dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名为「三段式工作流门面」的 agent preset。
 它把开工复述、进度句和最终答复的语言规则写进宿主提示，并用包内 skill 提供完整规则与模板。
-它面向使用 DSH 0.3.0-rc.2 的 YG 工作流：不替换 DSH 本体，也不动你现有的 `~/.dsh` 流水线配置。
+它面向使用 DSH 0.3.0-rc.2 的团队与个人工作流：不替换 DSH 本体，也不动你现有的 `~/.dsh` 流水线配置。
 它只负责会话门面，不提供模型、工具、网关或新的运行环境。
 
 ## 环境要求
@@ -26,12 +26,12 @@ dsh-yg-workflow 是 DSH 的本地 bundle，为当前 profile 增加一个名为�
 
 ## 安装
 
-1. 在 DSH 0.3.0-rc.2 的当前 profile 里，把本仓库作为本地 bundle 加载；它会应用 `cordis.patch.yml`，注册宿主插件 `yg-workflow-gate` 和 preset `yg-workflow`。
-2. 新建会话，在 agent preset 里选择「YG 工作流门面」。
+1. 在 DSH 0.3.0-rc.2 的当前 profile 里，把本仓库作为本地 bundle 加载；它会应用 `cordis.patch.yml`，注册宿主插件 `workflow-gate` 和 preset `workflow-gate`。
+2. 新建会话，在 agent preset 里选择「三段式工作流门面」。
 3. 发送任意任务；正常情况下首条回复应以开工复述开头（标题、横幅、分隔线、开工表）。
 
 仓库当前还没有发布到 npm 或 dsh-market；上架后这里会换成一行安装命令。
-安装成功后，新会话的预设列表里应出现「YG 工作流门面」，且第一条回复带五栏开工表。
+安装成功后，新会话的预设列表里应出现「三段式工作流门面」，且第一条回复带五栏开工表。
 本包只新增预设与宿主提示；不改 DSH 安装目录，也不替换现有 `~/.dsh` 配置。
 
 ## 效果
@@ -42,12 +42,12 @@ dsh-yg-workflow 是 DSH 的本地 bundle，为当前 profile 增加一个名为�
 - 最终答复以 `#` 开头，先给结论，再给验证证据与过程，发送前还要过格式门禁。
 - 门面规则不依赖 `~/.dsh/prompt-inject.md` 或 `~/.dsh/skills` 的本地旧配置。
 
-完整口径见 [workflow-gate 规则](https://github.com/MVennn/dsh-yg-workflow/blob/main/skills/workflow-gate/SKILL.md) 与 [机制说明](https://github.com/MVennn/dsh-yg-workflow/blob/main/docs/DETAIL.md)。
+完整口径见 [workflow-gate 规则](https://github.com/MVennn/dsh-workflow-gate/blob/main/skills/workflow-gate/SKILL.md) 与 [机制说明](https://github.com/MVennn/dsh-workflow-gate/blob/main/docs/DETAIL.md)。
 
 ## 卸载
 
-1. 在当前 profile 中停用或移除 `dsh-yg-workflow` bundle。
-2. 新建会话，确认预设列表里不再出现「YG 工作流门面」。
+1. 在当前 profile 中停用或移除 `dsh-workflow-gate` bundle。
+2. 新建会话，确认预设列表里不再出现「三段式工作流门面」。
 3. 本包不改 DSH 安装目录和 `~/.dsh` 里的既有文件；要清理时删除本仓库目录即可。
 
 卸载后，旧会话保持原样；只有新建会话才会缺少这个预设，需要时重新加载本目录即可恢复。
@@ -59,9 +59,9 @@ dsh-yg-workflow 是 DSH 的本地 bundle，为当前 profile 增加一个名为�
 
 ## 反馈
 
-- [提交 Issue](https://github.com/MVennn/dsh-yg-workflow/issues/new/choose)：bug 请带上 DSH 版本、复现步骤、相关自检命令输出和截图。
-- 贡献前读 [CONTRIBUTING.md](https://github.com/MVennn/dsh-yg-workflow/blob/main/CONTRIBUTING.md)。
-- 安全相关请按 [SECURITY.md](https://github.com/MVennn/dsh-yg-workflow/blob/main/SECURITY.md) 私下报告。
+- [提交 Issue](https://github.com/MVennn/dsh-workflow-gate/issues/new/choose)：bug 请带上 DSH 版本、复现步骤、相关自检命令输出和截图。
+- 贡献前读 [CONTRIBUTING.md](https://github.com/MVennn/dsh-workflow-gate/blob/main/CONTRIBUTING.md)。
+- 安全相关请按 [SECURITY.md](https://github.com/MVennn/dsh-workflow-gate/blob/main/SECURITY.md) 私下报告。
 - 提问前先附上 `node tools/ci/check.mjs` 的输出，能省掉来回确认。
 
 ## 免责声明
@@ -77,4 +77,4 @@ dsh-yg-workflow 是 DSH 的本地 bundle，为当前 profile 增加一个名为�
 
 ## 许可证
 
-[MIT](https://github.com/MVennn/dsh-yg-workflow/blob/main/LICENSE)
+[MIT](https://github.com/MVennn/dsh-workflow-gate/blob/main/LICENSE)

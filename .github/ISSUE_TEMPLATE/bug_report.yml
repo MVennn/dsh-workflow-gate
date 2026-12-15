@@ -1,5 +1,5 @@
 name: 问题反馈
-description: 报告 dsh-yg-workflow 的运行异常
+description: 报告 dsh-workflow-gate 的运行异常
 labels: [bug]
 body:
   - type: textarea

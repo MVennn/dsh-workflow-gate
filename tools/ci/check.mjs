@@ -52,7 +52,7 @@ export function checkFacade() {
 
   const pkg = JSON.parse(read("package.json"));
   const pkgChecks = [
-    ["name", pkg.name === "dsh-yg-workflow"],
+    ["name", pkg.name === "dsh-workflow-gate"],
     ["engines.dsh", pkg.engines && pkg.engines.dsh === "^0.3.0-rc.2"],
     ["dsh.bundle.patch", pkg.dsh && pkg.dsh.bundle && pkg.dsh.bundle.patch === "./cordis.patch.yml"],
     ["exports", pkg.exports && pkg.exports["."] === "./lib/index.js"],
@@ -62,7 +62,7 @@ export function checkFacade() {
   for (const [name, ok] of pkgChecks) if (!ok) fail("package.json check failed: " + name);
 
   const patch = read("cordis.patch.yml");
-  for (const needle of ["id: yg-workflow-gate", "name: dsh-yg-workflow", "@deepseek-ai/dsh-agent-preset", "id: yg-workflow", "name: 'YG 工作流门面'"]) {
+  for (const needle of ["id: workflow-gate", "name: dsh-workflow-gate", "@deepseek-ai/dsh-agent-preset", "id: workflow-gate", "name: '三段式工作流门面'"]) {
     if (!patch.includes(needle)) fail("cordis.patch.yml missing: " + needle);
   }
   if (!/^---[\s\S]*?name:\s*workflow-gate/m.test(read("skills/workflow-gate/SKILL.md"))) fail("skill frontmatter name must be workflow-gate");
@@ -74,8 +74,8 @@ export function checkFacade() {
   if (lineCount < 80 || lineCount > 110) fail("README.md must be 80-110 lines, got " + lineCount);
   const sections = [...readme.matchAll(/^##\s+(.+?)\s*$/gm)].map((m) => m[1].trim());
   if (JSON.stringify(sections) !== JSON.stringify(README_SECTIONS)) fail("README.md sections mismatch: " + JSON.stringify(sections));
-  if (!/<h1[^>]*>\s*dsh-yg-workflow\s*<\/h1>/.test(readme)) fail("README.md missing centered title");
-  if (!readme.includes("raw.githubusercontent.com/MVennn/dsh-yg-workflow/main/assets/logo.png")) fail("README.md must use raw.githubusercontent.com logo URL");
+  if (!/<h1[^>]*>\s*dsh-workflow-gate\s*<\/h1>/.test(readme)) fail("README.md missing centered title");
+  if (!readme.includes("raw.githubusercontent.com/MVennn/dsh-workflow-gate/main/assets/logo.png")) fail("README.md must use raw.githubusercontent.com logo URL");
   if (!lines.some((l) => (l.match(/<img/g) || []).length >= 3)) fail("README.md badge row must be on one line");
   for (const target of linkTargets(readme)) {
     if (!/^https:\/\//.test(target) && !target.startsWith("#")) fail("README.md link must be absolute: " + target);

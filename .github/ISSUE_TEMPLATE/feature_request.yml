@@ -1,5 +1,5 @@
 name: 功能建议
-description: 提出 dsh-yg-workflow 的新能力或规则调整
+description: 提出 dsh-workflow-gate 的新能力或规则调整
 labels: [enhancement]
 body:
   - type: textarea
