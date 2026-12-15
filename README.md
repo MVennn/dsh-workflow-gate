@@ -1,85 +1,63 @@
-# dsh-engineering-workflow
+# dsh-yg-workflow
 
-[![CI](https://github.com/82c86b8z86-stack/dsh-engineering-workflow/actions/workflows/ci.yml/badge.svg)](https://github.com/82c86b8z86-stack/dsh-engineering-workflow/actions/workflows/ci.yml)
+> A three-stage workflow facade for DeepSeekRuntime (DSH): opening restatement → progress line → final answer.
 
-An engineering workflow layer for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (dsh). One install adds the **工程工作流 (Engineering Workflow)** agent preset — a disciplined-engineer mode with five hard-gated phases — plus six workflow skills that carry the methodology.
+English · [简体中文](README.zh.md) · [Docs](docs/README.md) · [Changelog](CHANGELOG.md)
 
-The workflow methodology is adapted from [obra/superpowers](https://github.com/obra/superpowers) (MIT): brainstorming, writing-plans, TDD, subagent-driven development, and verification-before-completion, reworked for dsh's native tools (plan mode + `exit_plan_mode`, background `subagent`/`subagent_fork`, `workflow` orchestration, goals, and the preset/skill system).
+## What it is
 
-## The five phases
+`dsh-yg-workflow` is a DSH bundle that packages YG's personal workflow as one installable unit:
+an agent preset (`yg-workflow`), a bundled `workflow-gate` skill, and a small host plugin that injects a short reminder.
+It is forked from `dsh-engineering-workflow` and its upstream workflow files were replaced entirely.
 
-| Phase | Skill | Gate | dsh mechanism |
-| --- | --- | --- | --- |
-| ① Requirements clarification | `workflow-requirements` | Intent approved before any code | `ask_user_question`, one question at a time |
-| ② Plan approval | `workflow-planning` | Plan approved via `exit_plan_mode` | plan mode, `todo_write` after approval |
-| ③ TDD implementation | `workflow-tdd` | Failing test before production code | `pwsh`/`bash` test runs |
-| ④ Parallel subagent execution | `workflow-subagents` | Per-task review + ledger | background `subagent`, `send_message`, `list_agents` |
-| ⑤ Verified finishing | `workflow-verification` | Fresh evidence before claims | full suite + branch-finish menu |
+## Features
 
-The master skill `engineering-workflow` routes every non-trivial task to the right phase and enforces the discipline rules (rationalization red flags included).
+- **Opening restatement**: five fixed rows — 做完的标志 / 最大假设 / 技能 / 取证 / 委派 — to decide search tier, delegation, and the done criterion.
+- **Progress line**: every tool-call message starts with one short fact → meaning sentence.
+- **Final answer**: `#` title, banner, `---` separated sections, verification evidence; no next-step section.
+- **DSH 0.3.0-rc.2**: bundle patch declares the preset directly via `@deepseek-ai/dsh-agent-preset`; no host files are patched.
 
 ## Install
 
-```sh
-dsh plugin --profile <name> add github:82c86b8z86-stack/dsh-engineering-workflow
+Requires DSH `^0.3.0-rc.2`.
+
+1. Add this checkout (package `dsh-yg-workflow`) as a local DSH bundle — `package.json` declares `dsh.bundle.patch: ./cordis.patch.yml`.
+2. Start a new session and pick the preset **YG 工作流门面** (`yg-workflow`).
+3. Existing sessions keep their old preset revision; verify in a fresh session.
+
+## Quick start
+
+Once the preset is selected, the assistant opens any tool-using turn with the five-row 开工表, writes one progress line per tool step, and closes with the final-answer skeleton. The complete rules live in the bundled `workflow-gate` skill.
+
+## Configuration
+
+None. The host plugin injects its guidance unconditionally (system-prompt section `plugin:yg-workflow`, order 160) when the bundle is enabled; the preset carries the persona and the bundled skill.
+
+## Repository layout
+
+```text
+cordis.patch.yml        bundle patch: host plugin + agent preset (16 plugin rows)
+lib/index.js            host plugin: systemPrompt.section injection
+skills/workflow-gate/   full workflow rules, templates and delegation thresholds
+docs/                   architecture and removal notes
+tools/validate.mjs      repository facade/contract validator
+tests/                  node:test checks
+assets/                 icon + social preview
 ```
-
-(Or `npm install` the package into your profile and add `dsh-engineering-workflow` to `dsh.profile.bundles`.)
-
-Restart dsh once so the host plugin mounts. On startup it syncs the preset into `~/.dsh/.agent-presets/engineering-workflow`; the preset then appears in the new-session preset picker as **工程工作流**. The sync is idempotent — upgrading the plugin updates the preset and its skills automatically.
-
-Manual / development fallback without a restart:
-
-```sh
-node scripts/sync-presets.mjs
-```
-
-dsh re-discovers presets on every roster read, so the synced preset is selectable immediately.
-
-## How it works
-
-```
-dsh-engineering-workflow (bundle)
-├── cordis.patch.yml        inserts one host plugin row
-└── lib/index.js            host plugin: syncs presets/ → ~/.dsh/.agent-presets,
-│                           announces the workflow via a system-prompt section
-└── presets/engineering-workflow/
-    ├── agent.cordis.yml    full toolset composition (adapted from the shipped
-    │                       cordis preset, MIT): shell, filesystem, jobs, goals,
-    │                       plan mode, compaction, delegation (subagent/subagent_fork/
-    │                       workflow/ralph), ask-user, todo, web, skills
-    ├── preset.yml          roster metadata (name / description / order)
-    ├── skills/             6 workflow skills (one SKILL.md per directory)
-    └── NOTICE              attribution
-```
-
-The preset wires its skills through `@deepseek-ai/dsh-skill-filesystem` with `customSkillDirs` rooted at the preset's own directory — the same pattern the shipped `cordis` preset uses, so the skill catalog travels with the preset wherever it is installed.
-
-## Verify the install
-
-```sh
-node scripts/verify-install.mjs
-# ✓ engineering-workflow: current (byte-identical)
-```
-
-This compares the bundled preset against `~/.dsh/.agent-presets` without writing anything. If it reports `stale` or `missing`, run `node scripts/sync-presets.mjs` (or restart dsh once so the host plugin syncs on mount).
-
-Where the plugin takes effect:
-
-- The **preset picker** (new-session dialog) lists **工程工作流** — dsh re-discovers presets on every roster read, so a synced preset appears without a restart. Pick it for a new session; existing sessions and the default preset are never switched.
-- The **system-prompt announcement** (the workflow guidance the model reads) appears in sessions created after the host plugin mounted — i.e. after the first dsh restart following the install.
-- The six workflow skills load with the preset and are invocable via the `skill` tool in those sessions.
 
 ## Development
 
-```sh
-pnpm install
-pnpm test          # preset-sync unit tests
-pnpm run validate  # structural validation of the bundled preset
-pnpm run sync      # sync the preset into ~/.dsh/.agent-presets
-pnpm run verify    # byte-compare the bundled preset against the install
+```powershell
+npm test
+npm run validate
 ```
 
-## License
+## Boundaries
 
-MIT. The preset composition is adapted from the DeepSeek Harness built-in `cordis` preset (MIT); the workflow methodology is adapted from obra/superpowers (MIT); the preset-sync host-plugin pattern follows `@linxin666/dsh-liangshen` (Apache-2.0). See `presets/engineering-workflow/NOTICE`.
+- It composes DSH's own tools (bash/pwsh/fs/jobs/goal/planning/compaction/delegation/ask-user/todo/web/skill); it does not replace the DSH runtime.
+- It does not patch host files and does not read `~/.dsh/tools` or `~/.dsh/skills`.
+- Its host prompt section applies to every preset while enabled; disable or uninstall the bundle to remove it.
+
+## License & provenance
+
+MIT. Fork of [dsh-engineering-workflow](https://github.com/82c86b8z86-stack/dsh-engineering-workflow); original `LICENSE` retained, see [NOTICE.md](NOTICE.md).

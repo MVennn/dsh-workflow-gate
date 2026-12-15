@@ -1,23 +1,12 @@
 # Changelog
 
-## 0.1.1 (2026-08-17)
+## [0.1.0] - 2026-12-15
 
-Maintenance release.
+### Added
+- 以 DSH 0.3.0-rc.2 bundle patch 形式定义 `YG 工作流门面`（`yg-workflow`）preset。
+- 宿主插件 `yg-workflow-gate`：`ctx.systemPrompt.section` 注入门面提醒。
+- `workflow-gate` 技能：开工复述 → 进度 → 最终答复，含取证档、委派阈值与模板。
+- 仓库门面：双语文档、验证脚本、node:test、CI、图标。
 
-- Install verification: `verifyPresetTrees()` in `lib/index.js` plus the `scripts/verify-install.mjs` CLI — byte-compares the bundled preset against `~/.dsh/.agent-presets` without writing, so an install can be checked in one command.
-- READMEs: added a troubleshooting section covering where the preset appears in the GUI and how to verify the install.
-
-## 0.1.0 (2026-08-16)
-
-Initial release.
-
-- Host plugin with idempotent preset sync into `~/.dsh/.agent-presets` and a system-prompt announcement (`lib/index.js`, `cordis.patch.yml`).
-- `engineering-workflow` agent preset: full standard toolset (plan mode, delegation, goals, jobs, skills) with a disciplined-engineer persona (`presets/engineering-workflow/agent.cordis.yml`).
-- Six workflow skills, adapted from obra/superpowers for dsh:
-  - `engineering-workflow` — master skill and phase router
-  - `workflow-requirements` — requirements clarification with approval gate
-  - `workflow-planning` — plan writing and approval via plan mode
-  - `workflow-tdd` — test-driven implementation
-  - `workflow-subagents` — parallel subagent execution with ledger and review
-  - `workflow-verification` — evidence-before-claims finishing
-- Unit tests for the sync machinery (`test/sync.test.mjs`) and a structural preset validator (`scripts/validate-preset.mjs`).
+### Changed
+- 整个工作流内容替换了 fork 上游 `dsh-engineering-workflow` 的五阶段方法、技能与同步脚本。

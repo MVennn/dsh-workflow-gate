@@ -1,84 +1,63 @@
-# dsh-engineering-workflow（工程工作流）
+# dsh-yg-workflow
 
-[![CI](https://github.com/82c86b8z86-stack/dsh-engineering-workflow/actions/workflows/ci.yml/badge.svg)](https://github.com/82c86b8z86-stack/dsh-engineering-workflow/actions/workflows/ci.yml)
+> 面向 DeepSeekRuntime（DSH）的三段式工作流门面：开工复述 → 进度句 → 最终答复。
 
-为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（dsh）叠加完整的工程化工作流层。一次安装即获得「**工程工作流**」agent preset——带五阶段硬门禁的纪律工程师模式——以及承载方法论的 6 个工作流技能。
+[English](README.md) · [文档](docs/README.md) · [更新记录](CHANGELOG.md)
 
-方法论改编自 [obra/superpowers](https://github.com/obra/superpowers)（MIT）的 brainstorming / writing-plans / TDD / subagent-driven-development / verification-before-completion，并针对 dsh 原生能力重写：plan mode + `exit_plan_mode`、后台 `subagent`/`subagent_fork`、`workflow` 编排、目标工具与 preset/skill 体系。
+## 是什么
 
-## 五个阶段
+`dsh-yg-workflow` 把一个安装单元打包成 YG 的个人工作流：
+agent preset（`yg-workflow`）+ 内置 `workflow-gate` 技能 + 一个注入短提醒的宿主插件。
+它 fork 自 `dsh-engineering-workflow`，上游的工作流内容已全部替换。
 
-| 阶段 | 技能 | 门禁 | dsh 机制 |
-| --- | --- | --- | --- |
-| ① 需求澄清 | `workflow-requirements` | 意图获批后才动手 | `ask_user_question` 一次一问 |
-| ② 计划审批 | `workflow-planning` | 计划经 `exit_plan_mode` 获批 | plan mode，批准后 `todo_write` |
-| ③ TDD 实现 | `workflow-tdd` | 没有失败测试就没有生产代码 | `pwsh`/`bash` 跑测试 |
-| ④ 子 Agent 并行执行 | `workflow-subagents` | 逐任务审查 + 账本 | 后台 `subagent`、`send_message`、`list_agents` |
-| ⑤ 验证收尾 | `workflow-verification` | 证据先于断言 | 全量套件 + 分支收尾菜单 |
+## 特性
 
-总纲技能 `engineering-workflow` 把每个非平凡任务路由到对应阶段，并强制执行纪律规则（含合理化红线表）。
+- **开工复述**：固定五栏 做完的标志 / 最大假设 / 技能 / 取证 / 委派，用来决定搜不搜、派不派、做到什么算完。
+- **进度句**：每条带工具调用的消息先写一行「事实 → 含义」。
+- **最终答复**：`#` 标题、横幅、`---` 分节、验证证据；不写「下一步」尾节。
+- **适配 DSH 0.3.0-rc.2**：bundle patch 直接用 `@deepseek-ai/dsh-agent-preset` 声明 preset，不改宿主文件。
 
 ## 安装
 
-```sh
-dsh plugin --profile <name> add github:82c86b8z86-stack/dsh-engineering-workflow
+要求 DSH `^0.3.0-rc.2`。
+
+1. 把本仓库（包名 `dsh-yg-workflow`）作为本地 DSH bundle 加入——`package.json` 里声明了 `dsh.bundle.patch: ./cordis.patch.yml`。
+2. 新建会话，选择预设 **YG 工作流门面**（`yg-workflow`）。
+3. 已有会话保留旧的 preset revision；请在新会话验证。
+
+## 快速开始
+
+选中预设后，任何会调用工具的轮次都以五栏开工表开头，每步先写一行进度，结束时按最终答复骨架交付。完整规则在内置 `workflow-gate` 技能中。
+
+## 配置
+
+无。bundle 启用时宿主插件无条件注入提示段（system-prompt section `plugin:yg-workflow`，order 160）；preset 负责 persona 与内置技能。
+
+## 仓库结构
+
+```text
+cordis.patch.yml        bundle patch：宿主插件行 + agent preset 行（16 个 plugin 行）
+lib/index.js            宿主插件：systemPrompt.section 注入
+skills/workflow-gate/   完整工作流规则、模板、委派阈值
+docs/                   架构与卸载旧流水线说明
+tools/validate.mjs      仓库门面/契约校验
+tests/                  node:test 测试
+assets/                 图标与社交预览
 ```
-
-（或将本包安装进 profile 依赖，并把 `dsh-engineering-workflow` 加入 `dsh.profile.bundles`。）
-
-重启一次 dsh 让宿主插件挂载。启动时插件把 preset 同步到 `~/.dsh/.agent-presets/engineering-workflow`，之后新建会话的预设选择器中即可选「工程工作流」。同步幂等——升级插件会自动更新 preset 与技能。
-
-免重启的手动/开发回退：
-
-```sh
-node scripts/sync-presets.mjs
-```
-
-dsh 每次读取 roster 都会重新发现预设，同步后立即可选。
-
-## 工作原理
-
-```
-dsh-engineering-workflow (bundle)
-├── cordis.patch.yml        insert 一行宿主插件
-└── lib/index.js            宿主插件：把 presets/ 同步进 ~/.dsh/.agent-presets，
-│                           并经 system-prompt section 向模型公告工作流
-└── presets/engineering-workflow/
-    ├── agent.cordis.yml    完整工具集 composition（改编自内置 cordis preset，MIT）：
-    │                       shell、文件、后台任务、目标、plan mode、压缩、委派
-    │                       （subagent/subagent_fork/workflow/ralph）、ask-user、todo、web、skills
-    ├── preset.yml          roster 元数据（名称/描述/排序）
-    ├── skills/             6 个工作流技能（每目录一个 SKILL.md）
-    └── NOTICE              署名声明
-```
-
-preset 通过 `@deepseek-ai/dsh-skill-filesystem` 的 `customSkillDirs`（以 preset 自身目录为根）接入技能——与内置 `cordis` preset 同款模式，技能目录随 preset 走到哪跟到哪。
-
-## 验证安装
-
-```sh
-node scripts/verify-install.mjs
-# ✓ engineering-workflow: current (byte-identical)
-```
-
-只读比对内置 preset 与 `~/.dsh/.agent-presets`，不做任何写入。若报告 `stale` 或 `missing`，执行 `node scripts/sync-presets.mjs`（或重启一次 dsh，让宿主插件在挂载时同步）。
-
-插件生效的位置：
-
-- **预设选择器**（新建会话对话框）中出现「工程工作流」——dsh 每次读取 roster 都会重新发现预设，同步后无需重启即可见。新建会话时选择它；已有会话与默认预设不会被自动切换。
-- **system-prompt 公告**（模型读到的工作流指引）只出现在宿主插件挂载之后创建的会话里——即安装后第一次重启 dsh 之后。
-- 6 个工作流技能随预设加载，可在这些会话里通过 `skill` 工具调用。
 
 ## 开发
 
-```sh
-pnpm install
-pnpm test          # preset 同步单元测试
-pnpm run validate  # 内置 preset 结构校验
-pnpm run sync      # 同步 preset 到 ~/.dsh/.agent-presets
-pnpm run verify    # 字节级比对内置 preset 与安装结果
+```powershell
+npm test
+npm run validate
 ```
 
-## 许可
+## 边界
 
-MIT。preset composition 改编自 DeepSeek Harness 内置 `cordis` preset（MIT）；工作流方法论改编自 obra/superpowers（MIT）；preset 同步宿主插件模式参考 `@linxin666/dsh-liangshen`（Apache-2.0）。详见 `presets/engineering-workflow/NOTICE`。
+- 它组合 DSH 自带工具（bash/pwsh/fs/jobs/goal/planning/compaction/delegation/ask-user/todo/web/skill），不替换 DSH 运行时。
+- 它不改宿主文件，不读取 `~/.dsh/tools` 或 `~/.dsh/skills`。
+- 启用时宿主提示段对所有预设生效；卸载/停用 bundle 即移除。
+
+## 许可与来源
+
+MIT。fork 自 [dsh-engineering-workflow](https://github.com/82c86b8z86-stack/dsh-engineering-workflow)，保留原 `LICENSE`；见 [NOTICE.md](NOTICE.md)。
