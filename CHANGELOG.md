@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.0] - 2026-12-15
 
 ### Added
 - Deep PTC 适配开关：`lib/ptc.js` 注册 `.volatile()` 配置 `deepPtcAdaptation`（默认开启）；开启时仅对 `deep-ptc` 会话提供 PTC 专用提示/规则锚、注册全局 runtime `workflow-gate` 技能，并把进度锚让给 Deep PTC 原生提醒；`turn-stopping` 的续轮文案同步说明在 `run_code` 里包装 `tools.todo_write(...)` 等调用。
