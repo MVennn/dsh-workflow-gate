@@ -45,10 +45,12 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
   // 2026-12-15 新增开工复述槽位轻定义（标题/横幅，正本 SKILL §1）：SKILL raw 5119→5228、body 5034→5143，
   // guidance 1333→1402 / 1504→1573，规则锚 880→949 / 1052→1121、上一轮锚 919→988，上限按实测上调（记于 CHANGELOG/DETAIL）；完整修正未变。
   // 超出时先精炼文案，确属新口径再带理由上调并记入 CHANGELOG/DETAIL。
+  // 2026-12-15 标题/横幅改为轻提醒（加「别写成时间·技能名·轮次这类流水」、举例）：SKILL raw 5228→5250、body 5143→5165，
+  // guidance 1402→1433 / 1573→1604，规则锚 949→968 / 1121→1140、上一轮锚 988→1007；上限按实测上调（记于 CHANGELOG/DETAIL）；完整修正未变。
   const budgets = {
-    guidanceStd: 1420, guidancePtc: 1590, persona: 300, planMode: 1750,
-    anchorStd: 965, anchorPtc: 1140, anchorPrev: 1005, progress: 150, progressSilent: 165,
-    todo: 77, ptcRule: 175, repairLight: 170, repairFull: 385, skillRaw: 5250, skillBody: 5165,
+    guidanceStd: 1450, guidancePtc: 1620, persona: 300, planMode: 1750,
+    anchorStd: 985, anchorPtc: 1160, anchorPrev: 1025, progress: 150, progressSilent: 165,
+    todo: 77, ptcRule: 175, repairLight: 170, repairFull: 385, skillRaw: 5270, skillBody: 5185,
   };
   for (const [key, max] of Object.entries(budgets)) {
     assert.ok(measured[key] > 0 && measured[key] <= max, key + ' prompt grew past budget: ' + measured[key] + ' > ' + max);

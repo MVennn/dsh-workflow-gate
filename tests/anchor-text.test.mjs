@@ -9,12 +9,12 @@ test('final-answer slots carry light definitions, not hard thresholds', () => {
   const anchor = anchorText(1, '');
   const guidance = WORKFLOW_GUIDANCE;
   for (const text of [skill, anchor]) {
-    for (const needle of ['话题标签', '不写结论', '一句话主结论', '真跑过', '从简']) assert.ok(text.includes(needle), 'missing slot hint: ' + needle);
+    for (const needle of ['别把结论搬上来', '别写成', '技能名', '真跑过', '从简']) assert.ok(text.includes(needle), 'missing slot hint: ' + needle);
   }
-  assert.match(skill, /给方向，不设字数门槛/);
+  assert.match(skill, /轻提醒（不设字数门槛/);
   assert.match(skill, /交付物本身/);
   assert.ok(skill.includes('轻任务 `## 结论` 同结论与改动'));
-  assert.ok(guidance.includes('标题写话题不写结论'));
+  assert.ok(guidance.includes('轻提醒：标题写话题'));
   const repair = finalRepairText(['横幅后须用独立 "---" 分隔'], 2, true);
   assert.ok(repair.includes('怎么走到的：关键步骤与决定，从简，不复述结论'));
 });
@@ -24,11 +24,11 @@ test('opening restatement slots carry light definitions, not hard thresholds', (
   const anchor = anchorText(1, '');
   const guidance = WORKFLOW_GUIDANCE;
   for (const text of [skill, anchor]) {
-    for (const needle of ['本轮话题标签', '不写做法/结论', '本轮要办成什么', '不是已发生的结果']) assert.ok(text.includes(needle), 'missing opening hint: ' + needle);
+    for (const needle of ['别把做法/结论搬上来', '通常比横幅短', '这一轮要办成什么', '不是结果']) assert.ok(text.includes(needle), 'missing opening hint: ' + needle);
   }
   assert.ok(skill.includes('开工复述见 §1'));
-  assert.ok(anchor.includes('开工复述槽位：标题=本轮话题标签'));
-  assert.ok(guidance.includes('开工复述槽位：标题=本轮话题标签'));
+  assert.ok(anchor.includes('开工复述槽位：标题写本轮话题'));
+  assert.ok(guidance.includes('开工复述槽位：标题写本轮话题'));
 });
 
 test('rule anchor explains gates for the turn', () => {
