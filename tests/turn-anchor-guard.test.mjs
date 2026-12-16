@@ -506,3 +506,46 @@ test('delegation recheck is withheld while a final-format repair is pending and 
   const resumed = await preStep({ agent, messages: afterAnswer, step: 3, turn: 6 }, async () => ({ messages: [...afterAnswer] }));
   assert.equal(resumed.messages.at(-1).source.kind, 'plugin:workflow-gate:delegation-recheck');
 });
+
+
+test('pre-step notices still inject when the downstream pre-step clones base messages by reference', async () => {
+  const handlers = installWithOptions({ ptcAdaptationEnabled: () => true, isDeepPtcSession: (session) => session.preset === 'deep-ptc' });
+  const session = { id: 'recheck-cloned-base', preset: 'deep-ptc' };
+  const agent = { session, steer() {}, followup() {} };
+  const preStep = handlers.get('agent/pre-step')[0];
+  const clone = (messages) => messages.map((m) => JSON.parse(JSON.stringify(m)));
+
+  const s1 = await preStep({ agent, messages: [ORIGINAL_USER], step: 1, turn: 9 }, async () => ({ messages: clone([ORIGINAL_USER]) }));
+  assert.deepEqual(kindsOf(s1), ['plugin:workflow-gate:anchor'], 'step-1 rule anchor must survive a cloned decision');
+
+  const conv3 = [ORIGINAL_USER, ASSISTANT_TEXT, TOOL_RESULT, ASSISTANT_TEXT, TOOL_RESULT];
+  const cloned3 = clone(conv3);
+  for (let i = 0; i < conv3.length; i++) assert.notStrictEqual(cloned3[i], conv3[i], 'decision objects are cloned');
+  const s3 = await preStep({ agent, messages: conv3, step: 3, turn: 9 }, async () => ({ messages: cloned3 }));
+  assert.equal(s3.messages.length, conv3.length + 1);
+  assert.equal(s3.messages.at(-1).source.kind, 'plugin:workflow-gate:delegation-recheck');
+  assert.match(steerText(s3.messages.at(-1)), /委派复查锚 · 第 3 步/);
+});
+
+
+test('pre-step injects recheck and progress when a tool continuation has empty payload.messages', async () => {
+  const history = [ORIGINAL_USER, ASSISTANT_TEXT, TOOL_RESULT, ASSISTANT_TEXT, TOOL_RESULT];
+  const runtimeContext = { role: 'user', content: [{ type: 'text', text: 'runtime context' }] };
+
+  const ptcHandlers = installWithOptions({ ptcAdaptationEnabled: () => true, isDeepPtcSession: (session) => session.preset === 'deep-ptc' });
+  const ptcSession = { id: 'recheck-empty-claimed-ptc', preset: 'deep-ptc' };
+  const ptcAgent = { session: ptcSession, steer() {}, followup() {} };
+  const ptcPreStep = ptcHandlers.get('agent/pre-step')[0];
+  const out = await ptcPreStep({ agent: ptcAgent, messages: [], step: 3, turn: 3 }, async () => ({ messages: [...history, runtimeContext] }));
+  assert.equal(out.messages.length, history.length + 2);
+  assert.equal(out.messages[0].source.kind, 'plugin:workflow-gate:delegation-recheck', 'empty claimed base must still get the recheck notice');
+  assert.match(steerText(out.messages[0]), /委派复查锚 · 第 3 步/);
+  assert.equal(out.messages.at(-1), runtimeContext, 'runtime context stays at the tail');
+
+  const stdHandlers = installWithOptions();
+  const stdSession = { id: 'recheck-empty-claimed-std' };
+  const stdAgent = { session: stdSession, steer() {}, followup() {} };
+  const stdPreStep = stdHandlers.get('agent/pre-step')[0];
+  const p2 = await stdPreStep({ agent: stdAgent, messages: [], step: 2, turn: 3 }, async () => ({ messages: [...history, runtimeContext] }));
+  assert.equal(p2.messages[0].source.kind, 'plugin:workflow-gate:progress', 'existing progress anchor also survives an empty claimed base');
+});

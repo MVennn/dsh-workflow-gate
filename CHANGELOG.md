@@ -18,6 +18,9 @@
 
 - 新增「用户判断权与口令授权」提示层（2026-12-16）：宿主插件在 preset persona（`deep-ptc` suffix order 10200）之后注册 `plugin:workflow-gate-authority`（order 10250）；`AUTHORITY_TEXT` 声明 USER.md 判断权最高（能判最优解就直接做、答复写取舍；仅真偏好/不可逆/缺密钥/watchdog 或常驻进程重启四类请示），通用「大任务先等批准/不确定先问/列选项/问要不要做」默认让位；口令触发即授权其正本范围的检查、备份、可恢复清理/删除与 push，plan→validate→execute、删前三问与清单是 AI 自检而非用户签批。SKILL §4、GUIDANCE、规则锚同步；`tests/ptc-adaptation.test.mjs` fake 改为多段注册表并新增 order=10250 回归，`tests/prompt-budget.test.mjs` 锚点上限上调为 1080/1255/1120，`docs/DETAIL.md`/README 同步；CI 42 项全过。
 
+### Fixed
+- 修复 step≥2 pre-step 通知静默丢失（2026-12-16）：`insertAfterBase` 误把 `payload.messages` 当整段历史，但 DSH `agent/pre-step` 的 messages 只是本步 inbox 领取的新消息（工具续轮通常为空）；base 为空时 `base.includes(...)` 找不到、直接 return，导致委派复查锚、进度锚、开工修正回注在实机第 3 步起全不注入。改为 base 非空时按引用/id/内容定位，空 base 或找不到时插到最前；新增空 claimed base、克隆消息两项回归，CI 50 项全过。
+
 ## [0.2.0] - 2026-12-15
 
 ### Added
