@@ -55,7 +55,7 @@
 - 开工表语义校验：`lib/turn-anchor.js` 的 `delegationCellIssue()` 要求 `委派` 格以 `派：`/`不派：` 开头、冒号后非空，且 `派` 后是首个子任务、`不派` 后是原因+对象；不含「待定/未定/先看主线再考虑/稍后再定」等挂起措辞（去除外围反引号后判断）。不合规与空值/横排等一起进入既有 `opening-format` 回注链路（turn-stopping 与 pre-step 共享每轮最多 1 次），不是新增硬失败；`不派` 只约束开工时结论，不封死中后段改派。
 - 委派复查锚：`lib/anchor-text.js` 新增 `delegationRecheckText(step)` 与步点 `delegationRecheckDue(step)`（`DELEGATION_RECHECK_FIRST=3`、`DELEGATION_RECHECK_EVERY=3`，即第 3、6、9… 步）；`installTurnAnchor` 在 `agent/pre-step` 投递一条 `source.kind='plugin:workflow-gate:delegation-recheck'` 的内部通知，文案要求按已拿到的事实回看：出现真正独立可验收/可并行或值得独立审查的分片且未派→当步就派（同条 `todo_write` 补派发/验收项、列分工、立即发；已派不重派），没有→照常写进度句继续、不硬凑、不用回复本锚。PTC 下也投（进度锚仍由原生提醒接管）；`isInternalNotice` 纳入该 kind，静默计数、开工缺口与待修正判断都跳过它；同一轮同一步去重，`turn/end` 清理状态。
 - 不变量：复查**不重发开工复述、不改写开工表**，开工复述仍只发一次；中段改派直接在当步执行并留 todo/分工。规则正本 `skills/workflow-gate/SKILL.md` §1/§3/§4、GUIDANCE（`lib/index.js`）、规则锚（`lib/anchor-text.js`）、README 与测试同步。
-- 验证（2026-12-16）：`node tools/ci/check.mjs` exit 0，47/47 通过（新增 5 项：委派复查文案与步点、委派格语义拒绝与回注、PTC 第 3/6/9 步投递+同轮同步去重+不算进度锚、标准会话同样投递且规则锚每轮仅一次、收尾格式修正待回期间不投并在答复后恢复）。提示面实测：guidance Std/Ptc 1546/1739、规则锚 Std/Ptc/上轮 1146/1318/1185、SKILL body/raw 5450/5535、委派复查锚 178；`tests/prompt-budget.test.mjs` 上限按实测上调（记于 CHANGELOG）。
+- 验证（2026-12-16）：`node tools/ci/check.mjs` exit 0，48/48 通过（新增 5 项：委派复查文案与步点、委派格语义拒绝与回注、PTC 第 3/6/9 步投递+同轮同步去重+不算进度锚、标准会话同样投递且规则锚每轮仅一次、收尾格式修正待回期间不投并在答复后恢复）。提示面实测：guidance Std/Ptc 1546/1739、规则锚 Std/Ptc/上轮 1146/1318/1185、SKILL body/raw 5450/5535、委派复查锚 178；`tests/prompt-budget.test.mjs` 上限按实测上调（记于 CHANGELOG）。
 - 边界：仍是提示词级自检——插件不能读取模型是否真的复查、是否收到过子代理结果，也不按「本轮已派过」自动停投；只靠文案（已派不重派）+ 一事一主约束，未做行为对照实验。
 
 ## 用户判断权与口令授权（2026-12-16）
