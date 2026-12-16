@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Changed
+- 新增 Deep PTC 预设主从适配（2026-12-16）：Deep PTC 适配开启且会话为 `deep-ptc` 时，order 10250 的授权段在 `AUTHORITY_TEXT` 后追加 `DEEP_PTC_PRIMARY_TEXT`——workflow-gate 的流程、格式、判断权与委派规则为主，Deep PTC 的 persona 与工具说明为辅；保留 `run_code`/todo/skills/子代理/present/执行环境能力与不冲突的工作纪律，明确让位 `Plan by expected size`（>20 分钟先给计划并等批准）、`Understand what the user really wants`（不确定就问/早问/列选项/指令冲突先问谁赢）与动手前先批准等默认；显式 `/plan` 仍按 plan mode；提问卡/确认卡只用于四类例外，已授权范围不重问。`PTC_ADAPTATION_RULE` 同步加主从句（随 guidance 与每轮规则锚）。非 `deep-ptc` 与关闭适配时不追加该段（全局 `AUTHORITY_TEXT` 仍在）。新增回归；预算 guidancePtc 1739→1821（上限 1830）、anchorPtc 1318→1400（1410）、ptcRule 171→253（260），CI 48 项全过。
+- 委派判断后置修补（2026-12-16）：开工表 `委派` 格新增语义校验——须当场写 `派：<首个子任务>` 或 `不派：<原因+对象>`，「先看主线再考虑/待定/稍后再定」等挂起值（除反引号后）按开工表格式不合规回注，堵住「填了格=已判断」的假结清；`不派` 只代表开工时结论，不封死中后段改派。新增独立「委派复查锚」（`lib/anchor-text.js` 的 `delegationRecheckText`/`delegationRecheckDue`，第 3、6、9… 步，`source.kind=plugin:workflow-gate:delegation-recheck`，PTC 适配下也投）：按已得事实证明有独立可验收/可并行/值得独立审查且未派的分片就当步派（todo 补派发/验收、分工、已派不重派），没有则照常继续；只唤回委派判断，**不重发开工复述、不改写开工表**（开工复述仍只发一次），中段改派直接在当步执行并留记录。规则正本 §1/§3/§4、GUIDANCE、规则锚、README/DETAIL 与测试同步。
+- 将 G4 委派判断交还 AI：删除“有子代理就默认能拆就派”及固定数量阈值/触发清单，改为按独立性、可并行收益与独立审查价值自行决定是否委派；小任务、强依赖、写域重叠或自己做更快可直接做，不要求列未命中信号或证明为何不派。开工表两列五项、委派格 派/不派 与原因+对象、写派同条 todo/分工表/五格任务书/一事一主/失败打回原 owner 等既有输出和协作功能全部保留；开工/进度/取证/todo/最终答复各门禁与自动修正均未改动。
 - 开工复述模板去掉表格上方的 `## 开工表` 标题行：`---` 后直接列两列五项竖排表（左列项名、右列值）；规则锚、系统提示摘要、preset persona 与 README/docs 统一改称“两列五项竖排”，消除“五栏”被误解成横向五列；新增开工表结构门禁：表格须紧跟横幅后的独立 `---`（上下空行，中间不得夹说明文字），横排五列、缺项/错列或表上方带「开工表」标题（含 H2-H6 变体）时回注 `plugin:workflow-gate:opening-format` 修正；转义竖线按值处理，每轮最多修正 1 次（turn-stopping 与 pre-step 共享）。
 - 最终回答按区块做视觉分隔：结论与改动、验证证据、边界/未验证、过程之间各用独立一行 `---`（上下必须留空行，否则缺分隔线报错；解析标题跳过围栏代码块）；`FULL_FINAL_SKELETON`、规则锚、GUIDANCE、README/docs/persona 同步，轻任务单区块不加分隔线。
 - 格式门禁升级为两遍校验：先按标题顺序匹配收尾骨架，再要求每个后续区段标题前最近的非空行为独立 `---`，缺失时回注 `区块「…」前须用独立 "---" 分隔`；补缺分隔线、同类断言更新与 turn-stopping 回归测试。
@@ -12,6 +15,8 @@
 - 最终答复各槽位补轻定义（不设字数门槛，门禁不校验语义）：`# 标题` 是话题标签（不写结论、通常比横幅短），`> 横幅` 是一句话主结论，`## 结论与改动` 是交付物本身，`## 验证证据` 是撑住结论的实测（本轮真跑过的命令/回读与输出），`## 过程` 是主线怎么走到的（关键步骤、决定与取舍，从简，不复述结论）；轻任务 `## 结论` 同结论与改动；开工复述的标题、横幅同此分工。SKILL §5 为正本，规则锚、GUIDANCE 与完整修正骨架「过程」占位各带一句同义短提示；`tests/prompt-budget.test.mjs` 上限按实测上调并记入 `docs/DETAIL.md`，`tests/anchor-text.test.mjs` 新增回归。
 - 开工复述也补槽位轻定义（不设字数门槛，门禁不校验语义）：正本 SKILL §1 新增 bullet——`# 标题` 是本轮话题标签（不写做法/结论、通常比横幅短），`> 横幅` 是一句话本轮要办成什么（预期交付或要解决的问题，不是已发生的结果），开工表五格沿用既有字段说明；§5 的『开工复述的标题、横幅同此分工』改为『开工复述见 §1』。规则锚（lib/anchor-text.js）与 GUIDANCE（lib/index.js）各补同义短句，README/DETAIL 同步，tests/anchor-text.test.mjs 新增回归，tests/prompt-budget.test.mjs 按实测上调上限。
 - 标题/横幅的槽位定义改为轻提醒（不设字数门槛，门禁仍不校验语义）：`# 标题` 写话题（如「缓存清理」），别把结论搬上来、通常比横幅短；`> 横幅` 写最想让人知道的那一句结论，别写成「时间 · 技能名 · 轮次」这类流水；开工复述同此，横幅写这一轮要办成什么（不是结果）。SKILL §1/§5、规则锚、GUIDANCE、README、docs 同步；`tests/anchor-text.test.mjs` 断言随文案更新，`tests/prompt-budget.test.mjs` 上限按实测上调。
+
+- 新增「用户判断权与口令授权」提示层（2026-12-16）：宿主插件在 preset persona（`deep-ptc` suffix order 10200）之后注册 `plugin:workflow-gate-authority`（order 10250）；`AUTHORITY_TEXT` 声明 USER.md 判断权最高（能判最优解就直接做、答复写取舍；仅真偏好/不可逆/缺密钥/watchdog 或常驻进程重启四类请示），通用「大任务先等批准/不确定先问/列选项/问要不要做」默认让位；口令触发即授权其正本范围的检查、备份、可恢复清理/删除与 push，plan→validate→execute、删前三问与清单是 AI 自检而非用户签批。SKILL §4、GUIDANCE、规则锚同步；`tests/ptc-adaptation.test.mjs` fake 改为多段注册表并新增 order=10250 回归，`tests/prompt-budget.test.mjs` 锚点上限上调为 1080/1255/1120，`docs/DETAIL.md`/README 同步；CI 42 项全过。
 
 ## [0.2.0] - 2026-12-15
 

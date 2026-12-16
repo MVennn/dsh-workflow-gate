@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { anchorText, progressText, finalRepairText, TODO_CONFIRM_RULE } from '../lib/anchor-text.js';
+import { anchorText, progressText, finalRepairText, TODO_CONFIRM_RULE, delegationRecheckText, delegationRecheckDue, DELEGATION_RECHECK_FIRST, DELEGATION_RECHECK_EVERY } from '../lib/anchor-text.js';
 import { WORKFLOW_GUIDANCE } from '../lib/index.js';
 
 test('final-answer slots carry light definitions, not hard thresholds', () => {
@@ -92,38 +92,35 @@ test('the rulebook and preset keep the finish-and-confirm contract', () => {
   assert.match(config, /intervalSteps: 4/);
 });
 
-test('G4 delegation gate defaults to splitting with one owner and bounded retries', () => {
+test('G4 delegation is judged by benefit while one-owner and retry constraints remain', () => {
   const skill = readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8');
   const anchor = anchorText(1, '');
-  assert.match(skill, /默认「能拆就派」/);
-  assert.match(skill, /充分信号而非门槛/);
-  assert.match(skill, /≥4 次工具调用/);
+  assert.match(skill, /是否委派由你按收益判断/);
+  assert.match(skill, /不设默认或数量阈值/);
+  assert.match(skill, /不设封闭的原因清单/);
   assert.match(skill, /不派：<原因\+对象>/);
   assert.match(skill, /一事一主/);
   assert.match(skill, /宿主确认失败、终止或明确不可继续/);
-  assert.match(skill, /主线无其它并行工作时也可派并等待，不要求子代理独立完成整单/);
-  assert.match(skill, /未命中时仍按上一句判断/);
   assert.match(skill, /不得为写任务书先检索该分片/);
   assert.match(skill, /PTC 会话里它指同一个 run_code 程序中 `await tools\.todo_write\(\.\.\.\)` 后紧接 `tools\.subagent\(\.\.\.\)`/);
-  assert.match(anchor, /委派默认能拆就派/);
+  assert.match(anchor, /委派由 AI 按收益判断/);
+  assert.match(anchor, /不设默认或数量阈值/);
   assert.match(anchor, /派：<首个子任务>/);
   assert.match(anchor, /不派：<原因\+对象>/);
-  assert.match(anchor, /无其它并行工作也可派并等待，不要求独立完成整单/);
-  assert.match(anchor, /≥4 次且其中 ≥1 块可并行外包/);
-  assert.match(anchor, /信号非门槛，未命中仍按默认能拆就派判断/);
-  assert.match(WORKFLOW_GUIDANCE, /默认能拆就派/);
-  assert.match(WORKFLOW_GUIDANCE, /≥4 次工具调用/);
+  assert.match(WORKFLOW_GUIDANCE, /是否委派由 AI 按收益判断/);
+  assert.match(WORKFLOW_GUIDANCE, /不设默认或数量阈值/);
   assert.match(WORKFLOW_GUIDANCE, /一事一主/);
   assert.match(WORKFLOW_GUIDANCE, /派：<首个子任务>/);
-  assert.match(WORKFLOW_GUIDANCE, /无其它并行工作也可派并等待，不要求子代理独立完成整单/);
-  assert.match(WORKFLOW_GUIDANCE, /信号非门槛，未命中仍按默认能拆就派判断/);
   const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8');
   const readme = read('../README.md');
   const detail = read('../docs/DETAIL.md');
   const cordis = read('../cordis.patch.yml');
-  assert.match(readme, /委派门默认「能拆就派」/);
-  assert.match(detail, /默认「能拆就派」/);
+  assert.match(readme, /委派由 AI 按收益判断/);
+  assert.match(detail, /由 AI 按收益判断/);
   assert.match(cordis, /委派判据\/防重复分工/);
+  for (const text of [skill, anchor, WORKFLOW_GUIDANCE, readme, detail]) {
+    assert.doesNotMatch(text, /默认「?能拆就派」?|默认能拆就派|充分信号.*门槛|≥4 次工具调用|≥10 次读|≥2 个独立目标|≥1 块可独立/);
+  }
   for (const text of [skill, anchor, WORKFLOW_GUIDANCE, readme, detail, cordis]) {
     assert.doesNotMatch(text, /反向否决未命中|命中：<六类短名>|命中：<三白名单>|先反向否决|三白名单/);
     assert.doesNotMatch(text, /≥6 次工具/);
@@ -149,4 +146,29 @@ test('boundary section means only what this round evidence does not cover', () =
   for (const text of [anchor, WORKFLOW_GUIDANCE]) assert.match(text, /只写本轮结论还没被验证证据撑住的部分/);
   const repair = finalRepairText(['横幅后须用独立 "---" 分隔'], 2, true);
   assert.match(repair, /只写本轮结论还没被验证证据撑住的部分：没验证的点 \+ 原因 \+ 会影响什么；全有证据写「无」/);
+});
+
+test('delegation recheck has its own schedule and never asks to resend the opening restatement', () => {
+  assert.equal(DELEGATION_RECHECK_FIRST, 3);
+  assert.equal(DELEGATION_RECHECK_EVERY, 3);
+  const due = [];
+  for (let step = 1; step <= 12; step++) if (delegationRecheckDue(step)) due.push(step);
+  assert.deepEqual(due, [3, 6, 9, 12]);
+  assert.equal(delegationRecheckDue(0), false);
+  assert.equal(delegationRecheckDue(2.5), false);
+  const text = delegationRecheckText(3);
+  assert.match(text, /委派复查锚 · 第 3 步/);
+  assert.match(text, /当步就派/);
+  assert.match(text, /已派不重派/);
+  assert.match(text, /不硬凑/);
+  assert.match(text, /开工复述与开工表不重发、不回改/);
+  for (const surface of [anchorText(1, ''), WORKFLOW_GUIDANCE]) {
+    assert.match(surface, /第 3\/6\/9… 步/);
+    assert.match(surface, /不重发开工复述/);
+    assert.match(surface, /委派格.*当场给结论|当场定论/);
+  }
+  const skill = readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8');
+  assert.match(skill, /当场定论，不许挂起/);
+  assert.match(skill, /委派复查锚不受此限制/);
+  assert.match(skill, /复查不重发开工复述、不改写开工表/);
 });

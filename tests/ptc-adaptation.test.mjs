@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { anchorText, PTC_ADAPTATION_RULE } from '../lib/anchor-text.js';
-import { apply, WORKFLOW_GUIDANCE, workflowGuidanceFor } from '../lib/index.js';
+import { apply, AUTHORITY_TEXT, DEEP_PTC_PRIMARY_TEXT, WORKFLOW_GUIDANCE, workflowAuthorityFor, workflowGuidanceFor } from '../lib/index.js';
 import { buildWorkflowGateConfig, deepPtcAdaptationEnabled, isDeepPtcSession } from '../lib/ptc.js';
 
 const LEAKED_OPENING = [
@@ -35,7 +35,7 @@ function makeHarness(enabled = true) {
   const handlers = new Map();
   const effects = [];
   const skills = new Map();
-  let section;
+  const sections = new Map();
   const ctx = {
     get(name) { return name === 'agentPresets' ? { presetForSession: session => session?.preset } : undefined; },
     on(type, handler) {
@@ -51,13 +51,14 @@ function makeHarness(enabled = true) {
         return () => { if (skills.get(registration.name) === registration) skills.delete(registration.name); };
       },
     },
-    systemPrompt: { section(spec) { section = spec; return () => { if (section === spec) section = undefined; }; } },
+    systemPrompt: { section(spec) { sections.set(spec.name, spec); return () => { if (sections.get(spec.name) === spec) sections.delete(spec.name); }; } },
   };
   const config = { deepPtcAdaptation: { get: () => flag } };
   apply(ctx, config);
   return {
     skill() { return skills.get('workflow-gate'); },
-    sectionText(session) { return section ? section.text({ agent: { session } }) : ''; },
+    sectionText(session) { return [...sections.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(spec => spec.text({ agent: { session } })).join('\n'); },
+    sectionOrder(name) { return sections.get(name)?.order; },
     set(value) { flag = value; for (const handler of handlers.get('loader/volatile-update') || []) handler(); },
     emit(type, ...args) { for (const handler of handlers.get(type) || []) handler(...args); },
     async pre(agent, step, messages) {
@@ -96,14 +97,14 @@ test('PTC guidance and anchors explain run_code wrapping only for deep-ptc sessi
   const deep = workflowGuidanceFor({ deepPtc: true });
   assert.ok(deep.includes(PTC_ADAPTATION_RULE));
   assert.match(deep, /原生进度提醒接管进度锚/);
-  assert.match(deep, /默认能拆就派/);
+  assert.match(deep, /是否委派由 AI 按收益判断/);
   assert.match(deep, /派：<首个子任务>/);
   assert.doesNotMatch(deep, /本插件已内置进度锚/);
   assert.ok(WORKFLOW_GUIDANCE.includes('本插件已内置进度锚'));
   assert.ok(!WORKFLOW_GUIDANCE.includes(PTC_ADAPTATION_RULE));
   assert.ok(WORKFLOW_GUIDANCE.includes('完成即确认'));
   assert.ok(anchorText(1, '', { deepPtc: true }).includes(PTC_ADAPTATION_RULE));
-  assert.match(anchorText(1, '', { deepPtc: true }), /委派默认能拆就派/);
+  assert.match(anchorText(1, '', { deepPtc: true }), /委派由 AI 按收益判断/);
   assert.ok(!anchorText(1, '').includes(PTC_ADAPTATION_RULE));
   assert.match(PTC_ADAPTATION_RULE, /await tools\.todo_write/);
   assert.match(PTC_ADAPTATION_RULE, /tools\.skill/);
@@ -117,7 +118,8 @@ test('host switch controls the runtime skill and PTC hook behavior live', async 
   assert.equal(harness.skill()?.name, 'workflow-gate');
   assert.equal(harness.skill()?.source, 'runtime');
   assert.match(harness.skill().content, /## 1\. 开工复述/);
-  assert.match(harness.skill().content, /默认「能拆就派」/);
+  assert.match(harness.skill().content, /是否委派由你按收益判断/);
+  assert.doesNotMatch(harness.skill().content, /默认「能拆就派」|≥4 次工具调用/);
   assert.match(harness.skill().content, /派：<首个子任务>/);
   assert.doesNotMatch(harness.skill().content, /反向否决未命中|命中：<三白名单>/);
   assert.match(harness.skill().description, /三段式工作流门面/);
@@ -201,4 +203,36 @@ test('client registers a settings page whose toggle writes deepPtcAdaptation', (
   assert.equal(pkg.dsh.client.platform, 'web');
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-settings'));
   assert.ok(pkg.files.includes('client.js') && pkg.files.includes('locale'));
+});
+
+test('host prompt registers USER.md authority after the preset persona and carries 口令即授权', () => {
+  const harness = makeHarness(true);
+  assert.equal(harness.sectionOrder('plugin:workflow-gate-authority'), 10250);
+  assert.ok(harness.sectionText({ preset: 'deep-ptc' }).includes(AUTHORITY_TEXT));
+  assert.ok(harness.sectionText({ preset: 'standard' }).includes('口令即授权'), 'authority is host-wide, not deep-ptc-only');
+  for (const phrase of ['USER.md', '偏好', '不可逆', '缺密钥', 'watchdog', '口令即授权', '自检', '先问']) assert.ok(AUTHORITY_TEXT.includes(phrase), phrase);
+  assert.ok(anchorText(1, '').includes('判断权=USER.md'), 'per-turn anchor carries the same priority');
+  harness.dispose();
+});
+
+test('deep-ptc sessions get a workflow-first precedence block after the persona while other presets do not', () => {
+  assert.equal(AUTHORITY_TEXT.includes(DEEP_PTC_PRIMARY_TEXT), false);
+  assert.equal(workflowAuthorityFor({ deepPtc: true }), AUTHORITY_TEXT + '\n\n' + DEEP_PTC_PRIMARY_TEXT);
+  assert.equal(workflowAuthorityFor({ deepPtc: false }), AUTHORITY_TEXT);
+  const harness = makeHarness(true);
+  const deep = harness.sectionText({ preset: 'deep-ptc' });
+  const standard = harness.sectionText({ preset: 'standard' });
+  assert.ok(deep.includes(AUTHORITY_TEXT));
+  assert.ok(deep.includes(DEEP_PTC_PRIMARY_TEXT), 'deep-ptc authority section carries the workflow-first block');
+  assert.ok(deep.indexOf(AUTHORITY_TEXT) < deep.indexOf(DEEP_PTC_PRIMARY_TEXT));
+  assert.equal(standard.includes(DEEP_PTC_PRIMARY_TEXT), false, 'preset precedence text is scoped to deep-ptc');
+  for (const phrase of ['workflow-gate 的流程、格式、判断权与委派规则为主', 'Deep PTC 的 persona 与工具说明为辅', 'Plan by expected size', 'Understand what the user really wants', '显式 /plan 仍按 plan mode', '已授权范围不重问']) assert.ok(DEEP_PTC_PRIMARY_TEXT.includes(phrase), phrase);
+  assert.match(PTC_ADAPTATION_RULE, /workflow-gate 规则为主、Deep PTC persona 为辅/);
+  assert.ok(anchorText(1, '', { deepPtc: true }).includes(PTC_ADAPTATION_RULE));
+  harness.dispose();
+  const disabled = makeHarness(false);
+  const off = disabled.sectionText({ preset: 'deep-ptc' });
+  assert.ok(off.includes(AUTHORITY_TEXT));
+  assert.equal(off.includes(DEEP_PTC_PRIMARY_TEXT), false, 'turning the Deep PTC adaptation off removes only the preset-specific block');
+  disabled.dispose();
 });

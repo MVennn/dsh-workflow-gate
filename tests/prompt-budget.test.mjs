@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { workflowGuidanceFor } from '../lib/index.js';
-import { anchorText, progressText, finalRepairText, TODO_CONFIRM_RULE, PTC_ADAPTATION_RULE } from '../lib/anchor-text.js';
+import { anchorText, progressText, finalRepairText, TODO_CONFIRM_RULE, PTC_ADAPTATION_RULE, delegationRecheckText } from '../lib/anchor-text.js';
 
 function yamlScalar(file, marker) {
   const lines = readFileSync(new URL(file, import.meta.url), 'utf8').split(/\r?\n/);
@@ -38,6 +38,7 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
     repairFull: finalRepairText(['横幅后须用独立 "---" 分隔'], 2, true).length,
     skillRaw: skill.length,
     skillBody: skillBody.length,
+    delegationRecheck: delegationRecheckText(3).length,
   };
   // 2026-12-15 新增「边界/未验证」语义定义，SKILL body 4550→4800、raw 4650→4900，规则锚/guidance/完整修正随之小幅上调；
   // 2026-12-15 新增最终答复槽位轻定义（标题/横幅/结论与改动/验证证据/过程）：SKILL raw 4836→5119、body 4751→5034，
@@ -47,10 +48,17 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
   // 超出时先精炼文案，确属新口径再带理由上调并记入 CHANGELOG/DETAIL。
   // 2026-12-15 标题/横幅改为轻提醒（加「别写成时间·技能名·轮次这类流水」、举例）：SKILL raw 5228→5250、body 5143→5165，
   // guidance 1402→1433 / 1573→1604，规则锚 949→968 / 1121→1140、上一轮锚 988→1007；上限按实测上调（记于 CHANGELOG/DETAIL）；完整修正未变。
+  // 2026-12-16 规则锚加入「判断权=USER.md + 口令即授权 + 自检≠请示」：规则锚 968→1061 / 1140→1233、上一轮锚 1007→1100，
+  // 上限按实测上调为 1080/1255/1120（记于 CHANGELOG/DETAIL）；guidance 1446/1617 在原上限内，SKILL body 4956/raw 5041 未涨。
+  // 2026-12-16 新增委派复查锚（第 3/6/9… 步、不重发开工复述）+ 委派格当场定论文案，SKILL §1/§3/§4 同步：
+  // guidance 1546/1739、规则锚 1146/1318、上一轮锚 1185、SKILL body 5450/raw 5535，新增 delegationRecheck 178；上限按实测上调（记于 CHANGELOG/DETAIL）。
+  // 2026-12-16 Deep PTC 预设主从（workflow-gate 为主、Deep PTC persona 为辅）：PTC 规则补 1 句后 guidancePtc 1739→1821、anchorPtc 1318→1400、ptcRule 171→253，
+  // 上限按实测上调为 1830/1410/260（记于 CHANGELOG/DETAIL）；标准 guidance/锚、SKILL 与其他预算未变。
   const budgets = {
-    guidanceStd: 1450, guidancePtc: 1620, persona: 300, planMode: 1750,
-    anchorStd: 985, anchorPtc: 1160, anchorPrev: 1025, progress: 150, progressSilent: 165,
-    todo: 77, ptcRule: 175, repairLight: 170, repairFull: 385, skillRaw: 5270, skillBody: 5185,
+    guidanceStd: 1546, guidancePtc: 1830, persona: 300, planMode: 1750,
+    anchorStd: 1146, anchorPtc: 1410, anchorPrev: 1185, progress: 150, progressSilent: 165,
+    todo: 77, ptcRule: 260, repairLight: 170, repairFull: 385, skillRaw: 5535, skillBody: 5450,
+    delegationRecheck: 178,
   };
   for (const [key, max] of Object.entries(budgets)) {
     assert.ok(measured[key] > 0 && measured[key] <= max, key + ' prompt grew past budget: ' + measured[key] + ' > ' + max);

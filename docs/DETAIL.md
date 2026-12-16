@@ -5,7 +5,7 @@
 - `package.json` 的 `dsh.bundle.patch` 指向 `cordis.patch.yml`；DSH `0.3.0-rc.2` 加载 bundle 时应用其中的两条 insert 行。
 - 一行注册宿主插件 `workflow-gate`；另一行用 `@deepseek-ai/dsh-agent-preset` 声明预设 `preset-workflow-gate`（显示名「三段式工作流门面」）。
 - preset 复用 DSH 自带的 16 个插件（persona、tool-*、planning、compaction、delegation、ask-user、todo、skill-filesystem 等）；`skill-filesystem` 指向包内 `skills/`。
-- 宿主插件 `lib/index.js` 用 `ctx.systemPrompt.section` 注入提示摘要，并调用 `lib/turn-anchor.js` 的 `installTurnAnchor(ctx, options)` 注册 `agent/pre-step` 规则锚/进度锚与 `turn-stopping` 续轮防护（开工复述、最终答复格式）；不是执行引擎。
+- 宿主插件 `lib/index.js` 用 `ctx.systemPrompt.section` 注入提示摘要（order 160），并在 preset persona 之后注册用户授权段 `plugin:workflow-gate-authority`（order 10250，见「用户判断权与口令授权」），并调用 `lib/turn-anchor.js` 的 `installTurnAnchor(ctx, options)` 注册 `agent/pre-step` 规则锚/进度锚与 `turn-stopping` 续轮防护（开工复述、最终答复格式）；不是执行引擎。
 
 ## 规则映射
 
@@ -14,16 +14,17 @@
 | 技能选择（G1） | SKILL + 提示摘要 | 先查技能清单，命中先加载；没有匹配就声明无匹配 |
 | 门面可见（G2） | SKILL + 提示摘要 | 开工复述（标题、横幅、`---` 上下各留空行后直接列两列五项竖排表：左列项名、右列值，无「开工表」标题行，禁止横排五列）、进度句、最终答复骨架（相邻二级区块用独立一行 `---` 分隔，收尾拦截不合规） |
 | 取证（G3） | SKILL | A 免搜 / B 轻搜 / C 全搜；事实卡与免搜留痕 |
-| 委派（G4） | SKILL + 提示摘要 | 默认「能拆就派」：独立分片/成批取证/多目标/≥4 次且可并行/多视角任一即可派；只留单步即够、强依赖不可拆、写域重叠或宿主无子代理不派；一事一主、分工表与任务书，失败打回原 owner |
+| 委派（G4） | SKILL + 提示摘要 | 由 AI 按收益判断，不设默认或数量阈值；有真正独立可验收的分片、可并行的成批只读取证，或独立审查/多视角/跨轮调研确有价值时再派；小任务、强依赖不可拆、写域重叠或自己做更快可直做；仍保留委派格、一事一主、分工表与任务书、失败打回原 owner；委派格须当场写 派/不派（禁待定或先看主线再考虑，开工表格式门禁含语义校验）；同轮第 3/6/9… 步投委派复查锚，有新分片当步派、不重发开工复述 |
 | 验证（G5） | SKILL + 提示摘要 + 收尾门禁 | 测试/检查 exit code、回读、失败项恢复、收尾格式校验 |
-| 自决与提问 | SKILL | 四例外自决、占位符继续、提问卡与 pending |
+| 自决与提问 | SKILL + 宿主授权段 + 提示摘要/锚点 | USER.md 判断权最高：能判最优解就直接做、写取舍，只四例外请示（真偏好/不可逆/缺密钥/watchdog 重启）；口令即授权正本内检查、备份、可恢复清理/删除与 push，自检≠请示；占位符继续、提问卡与 pending 只用于四例外 |
 | todo 完成即确认 | SKILL + 提示摘要 + 锚点 + preset | 每完成一项立刻 todo_write 标 completed 并推进下一项；禁止攒到收尾；tool-todo 开 reminder（intervalSteps: 4）兜底 |
 
 ## Deep PTC 适配与设置开关
 
 - workflow-gate 的宿主行在顶层全局注册，选择 `deep-ptc` 会话仍会收到提示摘要、每轮规则锚与 `turn-stopping`；它自带的 preset 是独立的「三段式工作流门面」，不等于 Deep PTC。
 - `lib/ptc.js` 导出宿主 `Config`（`@deepseek-ai/schemastery` 可选 peer）：`deepPtcAdaptation` 默认 `true`、声明 `.volatile()` 热更新。`deepPtcAdaptationEnabled()` 读字段，`isDeepPtcSession()` 先问 `agentPresets.presetForSession(session)`，无结果再读 `session.header.agentPreset`，命中 `deep-ptc` 才启用适配。
-- 开关开启且当前会话是 `deep-ptc` 时：提示摘要换用 PTC 专用进度口径并追加 `PTC_ADAPTATION_RULE`；每轮规则锚也追加同一约束：唯一直接入口是 `run_code`，四件套后的首个 tool call 就是它，程序内先 `await tools.todo_write(...)`，其他用 `tools.*`；`turn-anchor` 保留 step 1 规则锚与最终答复门禁，但 step≥2 不再追加本插件进度锚，交给 Deep PTC 原生提醒；复述泄漏的续轮文案要求直接发真实的 `run_code`。
+- 开关开启且当前会话是 `deep-ptc` 时：提示摘要换用 PTC 专用进度口径并追加 `PTC_ADAPTATION_RULE`；每轮规则锚也追加同一约束：唯一直接入口是 `run_code`，四件套后的首个 tool call 就是它，程序内先 `await tools.todo_write(...)`，其他用 `tools.*`；`turn-anchor` 保留 step 1 规则锚与最终答复门禁，但 step≥2 不再追加本插件进度锚，交给 Deep PTC 原生提醒（委派复查锚独立于进度锚，step 3/6/9… 照投）；复述泄漏的续轮文案要求直接发真实的 `run_code`。
+- 预设主从（2026-12-16）：Deep PTC 适配开启且当前会话是 `deep-ptc` 时，`lib/index.js` 的 `workflowAuthorityFor({ deepPtc: true })` 在 order 10250 的授权段里先给 `AUTHORITY_TEXT`，再追加 `DEEP_PTC_PRIMARY_TEXT`：workflow-gate 的流程、格式、判断权与委派规则为主，Deep PTC 的 persona 与工具说明为辅；Deep PTC 的 `run_code`/todo/skills/子代理/present/执行环境能力与不冲突纪律继续适用。明确让位的通用默认包括 `Plan by expected size` 的「>20 分钟先给计划并等批准」、`Understand what the user really wants` 的「不确定就问/早问/列选项/指令冲突先问谁赢」以及动手前先征求批准的建议；显式 `/plan` 仍按 plan mode，提问卡/确认卡只用于四类例外（偏好、不可逆、缺密钥、watchdog/常驻重启），已授权范围不重问。`lib/anchor-text.js` 的 `PTC_ADAPTATION_RULE` 同步加一句「workflow-gate 规则为主、Deep PTC persona 为辅，冲突以 workflow-gate 与 USER.md 为准，显式 /plan 除外」，随 guidance 与每轮规则锚进入 `deep-ptc` 会话。非 `deep-ptc` 与关闭适配时不追加 `DEEP_PTC_PRIMARY_TEXT`（全局 `AUTHORITY_TEXT` 仍在）。`tests/ptc-adaptation.test.mjs` 新增主从/作用域/关闭适配回归；实测 guidancePtc 1739→1821（上限 1830）、anchorPtc 1318→1400（1410）、ptcRule 171→253（260），预算同步上调；CI 48 项全过。
 - 同一开关控制全局 `skills` 运行时注册 `workflow-gate`（`source: runtime`，内容读自 `skills/workflow-gate/SKILL.md`），监听 `loader/volatile-update` 动态注册/撤销。Deep PTC 因而能在目录发现并加载完整规则；workflow-gate preset 原有的 scoped `skill-filesystem` 继续保留，按作用域覆盖。关闭时撤销全局注册并回退普通提示、进度锚与通用续轮文案；非 `deep-ptc` 会话不受影响。
 - Web 设置页在 `client.js`：`ctx.locale` 注册中英文字典，`ctx.configForms.get('workflow-gate')` 订阅配置，`whileServed` 时通过 `settings.section` 注册「三段式工作流」页；开关用 `form.mutate([{op: 'set', path: ['deepPtcAdaptation'], value}], revision)` 原子保存，由宿主写 profile，插件不自行改 `cordis.patch.yml`；插件行在 Plugins 页可打开同一配置。
 
@@ -47,6 +48,23 @@
 - 正本在 `skills/workflow-gate/SKILL.md` §1：`# 标题` 写本轮话题、别把做法/结论搬上来（通常比横幅短），`> 横幅` 写这一轮要办成什么（要交的活或要解决的问题，不是结果；也别写成「时间 · 技能名 · 轮次」这类流水）；开工表五格沿用 §1 的字段说明（做完的标志/最大假设/技能/取证/委派）。只是轻提醒，不设字数门槛；开工表结构门禁不变。
 - 规则锚与 GUIDANCE 各带一句同义短句；§5 的『开工复述的标题、横幅同此分工』改为『开工复述见 §1』（开工横幅写预期，不写已发生的主结论）。
 - 2026-12-15 实测（标题/横幅轻提醒改后）：SKILL raw 5250（上限 5270）、body 5165（5185）、guidance 1433/1604（1450/1620）、规则锚 968/1140（985/1160）、上一轮锚 1007（1025）；完整修正 375 未变。其余预算未动。
+
+## 委派判断后置修补（2026-12-16）
+
+- 背景：上一轮判断指出，委派规则只在每轮 step 1 规则锚与静态提示里最密；Deep PTC 适配下 `turn-anchor` 在 step≥2 直接返回进度锚（交给原生），开局之后再无委派提醒。开工表格式校验 `openingFormatIssues` 只验五项非空，`委派` 格写「先看主线再考虑/待定」也能过，等于把「已填格」伪装成「已判断」；又没有重开/复查点，忘了复查时其余门禁全绿。开工复述只发一次是保留约束。
+- 开工表语义校验：`lib/turn-anchor.js` 的 `delegationCellIssue()` 要求 `委派` 格以 `派：`/`不派：` 开头、冒号后非空，且 `派` 后是首个子任务、`不派` 后是原因+对象；不含「待定/未定/先看主线再考虑/稍后再定」等挂起措辞（去除外围反引号后判断）。不合规与空值/横排等一起进入既有 `opening-format` 回注链路（turn-stopping 与 pre-step 共享每轮最多 1 次），不是新增硬失败；`不派` 只约束开工时结论，不封死中后段改派。
+- 委派复查锚：`lib/anchor-text.js` 新增 `delegationRecheckText(step)` 与步点 `delegationRecheckDue(step)`（`DELEGATION_RECHECK_FIRST=3`、`DELEGATION_RECHECK_EVERY=3`，即第 3、6、9… 步）；`installTurnAnchor` 在 `agent/pre-step` 投递一条 `source.kind='plugin:workflow-gate:delegation-recheck'` 的内部通知，文案要求按已拿到的事实回看：出现真正独立可验收/可并行或值得独立审查的分片且未派→当步就派（同条 `todo_write` 补派发/验收项、列分工、立即发；已派不重派），没有→照常写进度句继续、不硬凑、不用回复本锚。PTC 下也投（进度锚仍由原生提醒接管）；`isInternalNotice` 纳入该 kind，静默计数、开工缺口与待修正判断都跳过它；同一轮同一步去重，`turn/end` 清理状态。
+- 不变量：复查**不重发开工复述、不改写开工表**，开工复述仍只发一次；中段改派直接在当步执行并留 todo/分工。规则正本 `skills/workflow-gate/SKILL.md` §1/§3/§4、GUIDANCE（`lib/index.js`）、规则锚（`lib/anchor-text.js`）、README 与测试同步。
+- 验证（2026-12-16）：`node tools/ci/check.mjs` exit 0，47/47 通过（新增 5 项：委派复查文案与步点、委派格语义拒绝与回注、PTC 第 3/6/9 步投递+同轮同步去重+不算进度锚、标准会话同样投递且规则锚每轮仅一次、收尾格式修正待回期间不投并在答复后恢复）。提示面实测：guidance Std/Ptc 1546/1739、规则锚 Std/Ptc/上轮 1146/1318/1185、SKILL body/raw 5450/5535、委派复查锚 178；`tests/prompt-budget.test.mjs` 上限按实测上调（记于 CHANGELOG）。
+- 边界：仍是提示词级自检——插件不能读取模型是否真的复查、是否收到过子代理结果，也不按「本轮已派过」自动停投；只靠文案（已派不重派）+ 一事一主约束，未做行为对照实验。
+
+## 用户判断权与口令授权（2026-12-16）
+
+- 背景：`deep-ptc` preset persona suffix 排在 order 10200，其中「>20 分钟先给计划并等批准」「不确定先问」「列选项」等通用默认与用户 `USER.md` 里的判断权冲突；旧的 `dsh-purge` postPrompt（10250）覆盖层已退役。只写在指导摘要/锚点（order 160）里会在长 persona 之前被后文压过。
+- 宿主提示层：`lib/index.js` 的 `apply()` 在原有摘要段之外再注册 `ctx.systemPrompt.section({ name: 'plugin:workflow-gate-authority', order: 10250, text: (scope) => workflowAuthorityFor({ deepPtc: isPtc(scope?.agent?.session) }) })`，cleanup 一并释放。`AUTHORITY_TEXT` 明示：USER.md 判断权最高（能判最优解就直接做、答复写取舍；仅真偏好/不可逆/缺密钥/watchdog 或常驻进程重启四类请示）；提示上文与 USER.md 冲突的通用「先等批准/先问清/列选项/问要不要做」默认一律让位；用户说出收尾/大扫除/整理记忆/体检/写文等口令即授权该口令正本范围内的检查、读取、备份、隔离、可恢复清理或删除与 push，正本的 plan→validate→execute、删前三问、清单是 AI 自检不是等用户签批；有备份/可重建/本轮产物/缓存清理不算不可逆，原始备份/用户红线、系统安全、凭据与宿主拒绝仍是硬约束。
+- 同步面：`skills/workflow-gate/SKILL.md` §4 自决条、guidance 的 STANDARD/PTC 进度自决句、`lib/anchor-text.js` 的每轮规则锚都写入同一口径；README 与 CHANGELOG 同步。`tests/ptc-adaptation.test.mjs` 的 fake systemPrompt 改为多段注册表并按 order 拼接，断言授权段 order=10250、deep-ptc 与标准会话都收到、锚点含判断权；`tests/prompt-budget.test.mjs` 仅上调锚点上限。
+- 2026-12-16 实测：`node tools/ci/check.mjs` → 42 tests, 42 pass, fail 0, exit 0。guidanceStd 1446（上限 1450）、guidancePtc 1617（1620）；anchorStd 1061（1080）、anchorPtc 1233（1255）、anchorPrev 1100（1120）；SKILL raw 5041（5270）、body 4956（5185）。
+- 边界：这是系统提示内的用户授权声明，不修改宿主审批/沙箱/安全策略，也不读取或注入 `~/.dsh` 的文件；本仓不依赖个人路径，公开文本只引用 `USER.md` 这个用户资产名。已有会话保留启动时的提示/插件版本，需新会话或重载后才看到新段。
 
 ## 提示词分层与精简口径
 

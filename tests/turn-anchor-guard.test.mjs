@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyTurnStopGuard, installTurnAnchor } from '../lib/turn-anchor.js';
+import { applyTurnStopGuard, installTurnAnchor, openingFormatIssues } from '../lib/turn-anchor.js';
 import { anchorText } from '../lib/anchor-text.js';
 import { WORKFLOW_GUIDANCE } from '../lib/index.js';
 
@@ -383,4 +383,126 @@ test('opening-table repair does not suppress progress anchors for the rest of th
   const conversation = [original, notice, rawAssistant(repaired), toolResult, rawAssistant(''), toolResult];
   const later = await preStep({ agent, messages: conversation, step: 4, turn: 7 }, async () => ({ messages: [...conversation] }));
   assert.ok(later.messages.some((m) => m.source && m.source.kind === 'plugin:workflow-gate:progress'), 'later tool-only step must get a progress anchor again');
+});
+function openingWithDelegation(value) {
+  return [
+    '# 开工复述',
+    '',
+    '> 开工表委派格必须当场定论。',
+    '',
+    '---',
+    '',
+    '| 项 | 值 |',
+    '| --- | --- |',
+    '| 做完的标志 | 完成 |',
+    '| 最大假设 | 假设 |',
+    '| 技能 | workflow-gate |',
+    '| 取证 | A 免搜 |',
+    '| 委派 | ' + value + ' |',
+  ].join('\n');
+}
+
+test('opening table rejects a deferred or placeholder delegation cell', () => {
+  for (const value of ['先看主线再考虑委派', '待定', '不派：待定', '不派：先看主线再考虑', '不派：稍后再定', '派：等主线看完再决定', '派：']) {
+    const issues = openingFormatIssues(openingWithDelegation(value));
+    assert.ok(issues.length > 0, value + ' must be rejected');
+    assert.ok(issues.some((issue) => /委派格/.test(issue)), value + ' -> ' + JSON.stringify(issues));
+  }
+  for (const value of ['派：先复核委派规则与相关测试', '不派：先读规则再实现，单线更快', '不派：无并行块，主线单步直做', '`不派：单文件小任务，主线自做更快`']) {
+    assert.deepEqual(openingFormatIssues(openingWithDelegation(value)), [], value);
+  }
+
+  const { emit } = makeHarness();
+  const steered = [];
+  const session = {};
+  const agent = { session, steer(message) { steered.push(message); } };
+  emit('session/event', session, assistantMessage(openingWithDelegation('先看主线再考虑委派')));
+  emit('agent/turn-stopping', { agent, turn: 21 });
+  assert.equal(steered.length, 1);
+  assert.equal(steered[0].source.kind, 'plugin:workflow-gate:opening-format');
+  assert.match(steerText(steered[0]), /委派格只写/);
+});
+
+function installWithOptions(options = {}) {
+  const handlers = new Map();
+  installTurnAnchor({
+    on(type, handler) {
+      if (!handlers.has(type)) handlers.set(type, []);
+      handlers.get(type).push(handler);
+    },
+  }, options);
+  return handlers;
+}
+
+const ORIGINAL_USER = { id: 'u-recheck', role: 'user', content: [{ type: 'text', text: '执行任务' }], source: { kind: 'user' } };
+const ASSISTANT_TEXT = { role: 'assistant', content: [{ type: 'text', text: '已拿到事实。' }] };
+const TOOL_RESULT = { role: 'tool', content: [{ type: 'text', text: 'ok' }] };
+const kindsOf = (decision) => decision.messages.filter((m) => m.source && m.source.kind && m.source.kind.includes('workflow-gate')).map((m) => m.source.kind);
+
+test('delegation recheck anchor fires at 3/6/9 in Deep PTC, dedupes a step, and is not a progress anchor', async () => {
+  const handlers = installWithOptions({ ptcAdaptationEnabled: () => true, isDeepPtcSession: (session) => session.preset === 'deep-ptc' });
+  const session = { id: 'recheck-ptc', preset: 'deep-ptc' };
+  const agent = { session, steer() {}, followup() {} };
+  const preStep = handlers.get('agent/pre-step')[0];
+  const at = (step, messages = [ORIGINAL_USER]) => preStep({ agent, messages, step, turn: 2 }, async () => ({ messages: [...messages] }));
+
+  assert.deepEqual(kindsOf(await at(2)), [], 'step 2 keeps the native-progress handoff (no plugin anchor)');
+  const due3 = await at(3);
+  assert.deepEqual(kindsOf(due3), ['plugin:workflow-gate:delegation-recheck']);
+  const text = steerText(due3.messages.at(-1));
+  assert.match(text, /委派复查锚 · 第 3 步/);
+  assert.match(text, /当步就派/);
+  assert.match(text, /已派不重派/);
+  assert.match(text, /开工复述与开工表不重发、不回改/);
+  assert.doesNotMatch(text, /重发开工复述：/);
+  assert.deepEqual(kindsOf(await at(3)), [], 'retry of the same step must not inject twice');
+  assert.deepEqual(kindsOf(await at(4)), []);
+  assert.deepEqual(kindsOf(await at(5)), []);
+  assert.deepEqual(kindsOf(await at(6)), ['plugin:workflow-gate:delegation-recheck']);
+  assert.deepEqual(kindsOf(await at(9)), ['plugin:workflow-gate:delegation-recheck']);
+});
+
+test('delegation recheck reaches standard sessions while the opening anchor stays once per turn', async () => {
+  const handlers = installWithOptions();
+  const session = { id: 'recheck-standard' };
+  const agent = { session, steer() {}, followup() {} };
+  const preStep = handlers.get('agent/pre-step')[0];
+  const at = (step, messages) => preStep({ agent, messages, step, turn: 5 }, async () => ({ messages: [...messages] }));
+
+  const s1 = await at(1, [ORIGINAL_USER]);
+  assert.deepEqual(kindsOf(s1), ['plugin:workflow-gate:anchor']);
+  const conv2 = [...s1.messages, ASSISTANT_TEXT, TOOL_RESULT];
+  const s2 = await at(2, conv2);
+  assert.equal(s2.messages.at(-1).source.kind, 'plugin:workflow-gate:progress');
+  assert.ok(!kindsOf(s2).includes('plugin:workflow-gate:delegation-recheck'));
+
+  const conv3 = [...s2.messages, ASSISTANT_TEXT, TOOL_RESULT];
+  const s3 = await at(3, conv3);
+  assert.equal(s3.messages.at(-1).source.kind, 'plugin:workflow-gate:delegation-recheck');
+  assert.equal(kindsOf(s3).filter((kind) => kind === 'plugin:workflow-gate:anchor').length, 1, 'opening rule anchor is still sent once per turn');
+  assert.match(steerText(s3.messages.at(-1)), /委派复查锚 · 第 3 步/);
+
+  const conv6 = [...s3.messages, ASSISTANT_TEXT, TOOL_RESULT, ASSISTANT_TEXT, TOOL_RESULT];
+  const s6 = await at(6, conv6);
+  assert.equal(s6.messages.at(-1).source.kind, 'plugin:workflow-gate:delegation-recheck');
+  assert.equal(kindsOf(s6).filter((kind) => kind === 'plugin:workflow-gate:anchor').length, 1, 'no second opening restatement at later steps');
+});
+
+test('delegation recheck is withheld while a final-format repair is pending and resumes after the answer', async () => {
+  const handlers = installWithOptions();
+  const session = { id: 'recheck-repair-pending' };
+  const agent = { session, steer() {}, followup() {} };
+  const preStep = handlers.get('agent/pre-step')[0];
+  const repairNotice = {
+    id: 'repair-1',
+    role: 'user',
+    content: [{ type: 'text', text: '[workflow-gate · 收尾格式门禁 · 第 1 次修正] 收尾未按模板输出。' }],
+    source: { kind: 'plugin:workflow-gate:final-format', form: 'notice' },
+  };
+  const blocked = await preStep({ agent, messages: [ORIGINAL_USER, repairNotice], step: 3, turn: 6 }, async () => ({ messages: [ORIGINAL_USER, repairNotice] }));
+  assert.ok(!kindsOf(blocked).includes('plugin:workflow-gate:delegation-recheck'));
+
+  const afterAnswer = [ORIGINAL_USER, repairNotice, ASSISTANT_TEXT, TOOL_RESULT];
+  const resumed = await preStep({ agent, messages: afterAnswer, step: 3, turn: 6 }, async () => ({ messages: [...afterAnswer] }));
+  assert.equal(resumed.messages.at(-1).source.kind, 'plugin:workflow-gate:delegation-recheck');
 });
