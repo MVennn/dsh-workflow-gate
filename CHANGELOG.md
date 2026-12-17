@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.2] - 2026-12-18
+
+### Changed
+- 完成语义闭环：交付前对账 + 压缩后指针复核（2026-12-18）：SKILL §5 新增「交付前对账」规则——写最终答复前把「做完的标志」与用户本轮原话逐条比对验证证据，每条结论/改动须有本轮回读或命令撑住，有缺口补做或标 `[待补: …]`，不把未验证写成已完成；长任务压缩后按记忆指针复核（`正本 X【N】` 类指针会漂，grep 确认所指文件/行号）。规则锚（lib/anchor-text.js）、GUIDANCE（lib/index.js）各补同义短句，共用 needle「交付前对账/做完的标志/记忆指针」；persona 因预算极小不动。tests/anchor-text.test.mjs 新增回归测试与 RULES_INVARIANTS 一条（persona=null）；tests/prompt-budget.test.mjs 按实测上调 SKILL raw 5586→5593、body 5501→5508（各 +7）并记注释。方向 2「事实卡」经复核已落地不重做；方向 3 委派步数兜底已覆盖、方向 4 改注入架构风险收益不划算，均写取舍不落地。node tools/ci/check.mjs 54/54（exit 0）。
+
 ## [0.3.1] - 2026-12-17
 
 ### Changed

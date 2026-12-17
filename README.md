@@ -6,7 +6,7 @@
 
   <p>给 DSH 会话装上一套三段式工作门面：开工复述、进度句、最终答复。</p>
 
-  <p><a href="https://github.com/MVennn/dsh-workflow-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MVennn/dsh-workflow-gate/ci.yml?branch=main" alt="CI"></a> <a href="https://github.com/MVennn/dsh-workflow-gate/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MVennn/dsh-workflow-gate" alt="License"></a> <img src="https://img.shields.io/badge/DSH-%5E0.3.0--rc.2-4f46e5" alt="DSH ^0.3.0-rc.2"> <img src="https://img.shields.io/badge/version-0.3.1-16a34a" alt="version 0.3.1"></p>
+  <p><a href="https://github.com/MVennn/dsh-workflow-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MVennn/dsh-workflow-gate/ci.yml?branch=main" alt="CI"></a> <a href="https://github.com/MVennn/dsh-workflow-gate/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MVennn/dsh-workflow-gate" alt="License"></a> <img src="https://img.shields.io/badge/DSH-%5E0.3.0--rc.2-4f46e5" alt="DSH ^0.3.0-rc.2"> <img src="https://img.shields.io/badge/version-0.3.2-16a34a" alt="version 0.3.2"></p>
 </div>
 
 ## 这是什么

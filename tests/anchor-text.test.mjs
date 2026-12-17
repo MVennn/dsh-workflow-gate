@@ -201,6 +201,21 @@ test('delegation recheck decays after 30 steps and never asks to resend the open
   assert.match(skill, /复查不重发开工复述、不改写开工表/);
 });
 
+test('pre-final reconciliation and compressed pointer recheck are required on every surface', () => {
+  const skill = readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8');
+  for (const [text, label] of [[skill, 'skill'], [anchorText(1, ''), 'anchor'], [WORKFLOW_GUIDANCE, 'guidance']]) {
+    assert.ok(text.includes('交付前对账'), label + ' missing pre-final reconciliation');
+    assert.ok(text.includes('做完的标志'), label + ' missing done-criteria tie-in');
+  }
+  assert.match(skill, /完成语义闭环/);
+  assert.match(skill, /用户本轮原话逐条比对验证证据/);
+  assert.match(skill, /有缺口就补做或标/);
+  assert.match(skill, /触发压缩后/);
+  assert.match(skill, /记忆指针复核/);
+  assert.match(skill, /grep 确认所指文件\/行号/);
+  for (const text of [anchorText(1, ''), WORKFLOW_GUIDANCE]) assert.match(text, /压缩后复核记忆指针/);
+});
+
 // ── 四副本收敛：规则要点清单驱动的一致性安全网 ─────────────────────────
 // 每条规则要点是机器可读正本；四个注入面（skill 正本 / 提示摘要 / 每轮规则锚 / persona）
 // 各自措辞与长度不同，但必须都能被清单里的 needle 命中。改规则时改清单 + 各面，本测试兜底防漂移。
@@ -233,6 +248,10 @@ const RULES_INVARIANTS = [
   { id: '取证 A/B/C 三档', surfaces: {
     skill: ['A 免搜', 'B 轻搜', 'C 全搜'], anchor: ['A 免搜/B 轻搜/C 全搜'],
     guidance: ['A 免搜/B 轻搜/C 全搜'], persona: null,
+  } },
+  { id: '交付前对账与压缩指针复核', surfaces: {
+    skill: ['交付前对账', '做完的标志', '记忆指针'], anchor: ['交付前对账'],
+    guidance: ['交付前对账'], persona: null,
   } },
 ];
 
