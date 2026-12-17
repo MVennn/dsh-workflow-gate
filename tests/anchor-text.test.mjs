@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { anchorText, progressText, finalRepairText, TODO_CONFIRM_RULE, delegationRecheckText, delegationRecheckDue, DELEGATION_RECHECK_FIRST, DELEGATION_RECHECK_EVERY } from '../lib/anchor-text.js';
+import { anchorText, progressText, finalRepairText, TODO_CONFIRM_RULE, delegationRecheckText, delegationRecheckDue, DELEGATION_RECHECK_FIRST, DELEGATION_RECHECK_EVERY, DELEGATION_RECHECK_DENSE_UNTIL, DELEGATION_RECHECK_SPARSE_EVERY } from '../lib/anchor-text.js';
 import { WORKFLOW_GUIDANCE } from '../lib/index.js';
 
 test('final-answer slots carry light definitions, not hard thresholds', () => {
@@ -148,12 +148,15 @@ test('boundary section means only what this round evidence does not cover', () =
   assert.match(repair, /只写本轮结论还没被验证证据撑住的部分：没验证的点 \+ 原因 \+ 会影响什么；全有证据写「无」/);
 });
 
-test('delegation recheck has its own schedule and never asks to resend the opening restatement', () => {
+test('delegation recheck decays after 30 steps and never asks to resend the opening restatement', () => {
   assert.equal(DELEGATION_RECHECK_FIRST, 3);
   assert.equal(DELEGATION_RECHECK_EVERY, 3);
+  assert.equal(DELEGATION_RECHECK_DENSE_UNTIL, 30);
+  assert.equal(DELEGATION_RECHECK_SPARSE_EVERY, 15);
   const due = [];
-  for (let step = 1; step <= 12; step++) if (delegationRecheckDue(step)) due.push(step);
-  assert.deepEqual(due, [3, 6, 9, 12]);
+  for (let step = 1; step <= 120; step++) if (delegationRecheckDue(step)) due.push(step);
+  assert.deepEqual(due, [3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 45, 60, 75, 90, 105, 120]);
+  for (const step of [31, 32, 33, 36, 39, 42, 44, 46, 59, 74, 171]) assert.equal(delegationRecheckDue(step), false, 'step ' + step + ' is outside the decayed schedule');
   assert.equal(delegationRecheckDue(0), false);
   assert.equal(delegationRecheckDue(2.5), false);
   const text = delegationRecheckText(3);
@@ -162,13 +165,25 @@ test('delegation recheck has its own schedule and never asks to resend the openi
   assert.match(text, /已派不重派/);
   assert.match(text, /不硬凑/);
   assert.match(text, /开工复述与开工表不重发、不回改/);
+  assert.equal(delegationRecheckText(30), delegationRecheckText(3).replace('第 3 步', '第 30 步'), 'step 30 is still the full reminder');
+  const brief = delegationRecheckText(45);
+  assert.match(brief, /委派复查锚 · 第 45 步/);
+  assert.match(brief, /当步派/);
+  assert.match(brief, /已派不重派/);
+  assert.match(brief, /不硬凑/);
+  assert.match(brief, /开工复述与开工表不重发、不回改/);
+  assert.ok(brief.length < text.length, 'the tail reminder is shorter than the full one');
+  assert.doesNotMatch(brief, /按现已拿到的事实回看委派/);
   for (const surface of [anchorText(1, ''), WORKFLOW_GUIDANCE]) {
-    assert.match(surface, /第 3\/6\/9… 步/);
+    assert.match(surface, /前 30 步每 3 步、之后每 15 步/);
+    assert.match(surface, /后段为短版/);
     assert.match(surface, /不重发开工复述/);
     assert.match(surface, /委派格.*当场给结论|当场定论/);
   }
   const skill = readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8');
   assert.match(skill, /当场定论，不许挂起/);
   assert.match(skill, /委派复查锚不受此限制/);
+  assert.match(skill, /前 30 步每 3 步、之后每 15 步/);
+  assert.match(skill, /后段只用短版/);
   assert.match(skill, /复查不重发开工复述、不改写开工表/);
 });

@@ -439,7 +439,7 @@ const ASSISTANT_TEXT = { role: 'assistant', content: [{ type: 'text', text: '已
 const TOOL_RESULT = { role: 'tool', content: [{ type: 'text', text: 'ok' }] };
 const kindsOf = (decision) => decision.messages.filter((m) => m.source && m.source.kind && m.source.kind.includes('workflow-gate')).map((m) => m.source.kind);
 
-test('delegation recheck anchor fires at 3/6/9 in Deep PTC, dedupes a step, and is not a progress anchor', async () => {
+test('delegation recheck anchor fires on the decayed schedule in Deep PTC, dedupes a step, and is not a progress anchor', async () => {
   const handlers = installWithOptions({ ptcAdaptationEnabled: () => true, isDeepPtcSession: (session) => session.preset === 'deep-ptc' });
   const session = { id: 'recheck-ptc', preset: 'deep-ptc' };
   const agent = { session, steer() {}, followup() {} };
@@ -460,6 +460,19 @@ test('delegation recheck anchor fires at 3/6/9 in Deep PTC, dedupes a step, and 
   assert.deepEqual(kindsOf(await at(5)), []);
   assert.deepEqual(kindsOf(await at(6)), ['plugin:workflow-gate:delegation-recheck']);
   assert.deepEqual(kindsOf(await at(9)), ['plugin:workflow-gate:delegation-recheck']);
+  assert.deepEqual(kindsOf(await at(33)), [], 'step 33 is outside the decayed schedule');
+  const dense30 = await at(30);
+  assert.deepEqual(kindsOf(dense30), ['plugin:workflow-gate:delegation-recheck']);
+  assert.match(steerText(dense30.messages.at(-1)), /委派复查锚 · 第 30 步/);
+  assert.match(steerText(dense30.messages.at(-1)), /按现已拿到的事实回看委派/);
+  assert.deepEqual(kindsOf(await at(44)), []);
+  const brief45 = await at(45);
+  assert.deepEqual(kindsOf(brief45), ['plugin:workflow-gate:delegation-recheck']);
+  assert.match(steerText(brief45.messages.at(-1)), /委派复查锚 · 第 45 步/);
+  assert.match(steerText(brief45.messages.at(-1)), /有真正独立可验收/);
+  assert.doesNotMatch(steerText(brief45.messages.at(-1)), /按现已拿到的事实回看委派/);
+  assert.deepEqual(kindsOf(await at(46)), []);
+  assert.deepEqual(kindsOf(await at(60)), ['plugin:workflow-gate:delegation-recheck']);
 });
 
 test('delegation recheck reaches standard sessions while the opening anchor stays once per turn', async () => {

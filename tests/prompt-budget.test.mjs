@@ -39,6 +39,7 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
     skillRaw: skill.length,
     skillBody: skillBody.length,
     delegationRecheck: delegationRecheckText(3).length,
+    delegationRecheckBrief: delegationRecheckText(45).length,
   };
   // 2026-12-15 新增「边界/未验证」语义定义，SKILL body 4550→4800、raw 4650→4900，规则锚/guidance/完整修正随之小幅上调；
   // 2026-12-15 新增最终答复槽位轻定义（标题/横幅/结论与改动/验证证据/过程）：SKILL raw 4836→5119、body 4751→5034，
@@ -54,11 +55,13 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
   // guidance 1546/1739、规则锚 1146/1318、上一轮锚 1185、SKILL body 5450/raw 5535，新增 delegationRecheck 178；上限按实测上调（记于 CHANGELOG/DETAIL）。
   // 2026-12-16 Deep PTC 预设主从（workflow-gate 为主、Deep PTC persona 为辅）：PTC 规则补 1 句后 guidancePtc 1739→1821、anchorPtc 1318→1400、ptcRule 171→253，
   // 上限按实测上调为 1830/1410/260（记于 CHANGELOG/DETAIL）；标准 guidance/锚、SKILL 与其他预算未变。
+  // 2026-12-17 委派复查锚衰减（前 30 步每 3 步完整版，之后每 15 步短版）：guidance 1563/1838、规则锚 1163/1417、上一轮锚 1202、
+  // SKILL raw 5586/body 5501，新增 delegationRecheckBrief 136（第 45 步短版）；上限按实测上调（记于 CHANGELOG/DETAIL）；delegationRecheck 178 未变。
   const budgets = {
-    guidanceStd: 1546, guidancePtc: 1830, persona: 300, planMode: 1750,
-    anchorStd: 1146, anchorPtc: 1410, anchorPrev: 1185, progress: 150, progressSilent: 165,
-    todo: 77, ptcRule: 260, repairLight: 170, repairFull: 385, skillRaw: 5535, skillBody: 5450,
-    delegationRecheck: 178,
+    guidanceStd: 1563, guidancePtc: 1838, persona: 300, planMode: 1750,
+    anchorStd: 1163, anchorPtc: 1417, anchorPrev: 1202, progress: 150, progressSilent: 165,
+    todo: 77, ptcRule: 260, repairLight: 170, repairFull: 385, skillRaw: 5586, skillBody: 5501,
+    delegationRecheck: 178, delegationRecheckBrief: 136,
   };
   for (const [key, max] of Object.entries(budgets)) {
     assert.ok(measured[key] > 0 && measured[key] <= max, key + ' prompt grew past budget: ' + measured[key] + ' > ' + max);
