@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.3.0] - 2026-12-17
 
 ### Changed
 - 委派复查锚衰减（2026-12-17）：前 30 步仍每 3 步投完整版，之后改为每 15 步（第 45、60、75… 步）只投短版——`DELEGATION_RECHECK_DENSE_UNTIL=30`、`DELEGATION_RECHECK_SPARSE_EVERY=15`；短版保留当步派（同条 todo_write 补派发/验收项、一事一主、已派不重派）、无则忽略、不硬凑、不重发开工复述与开工表，去掉背景重述。不按「已写不派」停投、不做状态表，步点仍由纯步数决定以保底。SKILL §3、GUIDANCE、规则锚、README/DETAIL、单测同步；预算按实测上调（见 DETAIL），`node tools/ci/check.mjs` 50/50 通过（exit 0）。
