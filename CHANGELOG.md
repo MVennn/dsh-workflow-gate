@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.1] - 2026-12-17
+
+### Changed
+- 用户判断权与口令授权归位宿主 USER.md（2026-12-17）：删除 `lib/index.js` 的 `AUTHORITY_TEXT` 硬编码与 order 10250 段的个人授权声明，该段现在只承载 deep-ptc 会话的 workflow-first 主从提示（`DEEP_PTC_PRIMARY_TEXT`），非 deep-ptc 时为空；`STANDARD/PTC` 进度句、`lib/anchor-text.js` 规则锚、`skills/workflow-gate/SKILL.md` §4 改为「判断权与口令遵循 USER.md 与用户技能正本，本插件不重复声明」。README/DETAIL/CHANGELOG 同步，测试删去 AUTHORITY_TEXT 依赖、夹具标题去具体口令。授权细化语义已补写到本机 USER.md，插件侧不再携带任何个人口令/判断权声明，交付给他用户不会空转或越权暗示。
+
 ## [0.3.0] - 2026-12-17
 
 ### Changed

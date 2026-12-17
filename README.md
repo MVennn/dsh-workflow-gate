@@ -51,7 +51,7 @@ dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名�
 
 完整口径见 [workflow-gate 规则](https://github.com/MVennn/dsh-workflow-gate/blob/main/skills/workflow-gate/SKILL.md) 与 [机制说明](https://github.com/MVennn/dsh-workflow-gate/blob/main/docs/DETAIL.md)。
 
-- 判断权与口令授权：宿主插件在 preset persona 之后（order 10250）再注入一段用户授权，以 USER.md 的判断权为最高执行指令——能判最优解就直接做、答复写取舍，仅四类例外请示（真偏好/不可逆/缺密钥/watchdog 或常驻进程重启）；用户说出收尾、大扫除、整理记忆、体检、写文等口令即授权该口令正本内的检查、备份、可恢复清理/删除与 push，流程自检不等于等用户签批。系统安全、凭据与宿主拒绝仍是硬边界，详见 docs/DETAIL.md。
+- 判断权与口令：由宿主 `USER.md` 与用户已启用的技能正本承载，本插件不重复声明个人授权（2026-12-17 剥离）；插件在 preset persona 之后（order 10250）只注入 deep-ptc 会话的 workflow-first 主从提示。系统安全、凭据与宿主拒绝仍是硬边界，详见 docs/DETAIL.md。
 
 ## 卸载
 

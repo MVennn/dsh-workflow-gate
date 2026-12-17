@@ -5,7 +5,7 @@ import { anchorText } from '../lib/anchor-text.js';
 import { WORKFLOW_GUIDANCE } from '../lib/index.js';
 
 const LEAKED_OPENING = [
-  '# 体检 · DSH 自定义层盘点与退役审计',
+  '# 阶段审计 · 自定义层盘点与退役审计',
   '',
   '> 开工复述后发现命令条泄漏，先锁定渲染责任面。',
   '',

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { anchorText, PTC_ADAPTATION_RULE } from '../lib/anchor-text.js';
-import { apply, AUTHORITY_TEXT, DEEP_PTC_PRIMARY_TEXT, WORKFLOW_GUIDANCE, workflowAuthorityFor, workflowGuidanceFor } from '../lib/index.js';
+import { apply, DEEP_PTC_PRIMARY_TEXT, WORKFLOW_GUIDANCE, workflowAuthorityFor, workflowGuidanceFor } from '../lib/index.js';
 import { buildWorkflowGateConfig, deepPtcAdaptationEnabled, isDeepPtcSession } from '../lib/ptc.js';
 
 const LEAKED_OPENING = [
@@ -205,26 +205,21 @@ test('client registers a settings page whose toggle writes deepPtcAdaptation', (
   assert.ok(pkg.files.includes('client.js') && pkg.files.includes('locale'));
 });
 
-test('host prompt registers USER.md authority after the preset persona and carries 口令即授权', () => {
+test('host leaves user authority to USER.md and anchors defer without restating it', () => {
   const harness = makeHarness(true);
   assert.equal(harness.sectionOrder('plugin:workflow-gate-authority'), 10250);
-  assert.ok(harness.sectionText({ preset: 'deep-ptc' }).includes(AUTHORITY_TEXT));
-  assert.ok(harness.sectionText({ preset: 'standard' }).includes('口令即授权'), 'authority is host-wide, not deep-ptc-only');
-  for (const phrase of ['USER.md', '偏好', '不可逆', '缺密钥', 'watchdog', '口令即授权', '自检', '先问']) assert.ok(AUTHORITY_TEXT.includes(phrase), phrase);
-  assert.ok(anchorText(1, '').includes('判断权=USER.md'), 'per-turn anchor carries the same priority');
+  assert.ok(harness.sectionText({ preset: 'standard' }).includes('本插件不重复声明'));
+  assert.ok(anchorText(1, '').includes('本插件不重复声明'), 'per-turn anchor defers to USER.md without restating授权');
   harness.dispose();
 });
 
 test('deep-ptc sessions get a workflow-first precedence block after the persona while other presets do not', () => {
-  assert.equal(AUTHORITY_TEXT.includes(DEEP_PTC_PRIMARY_TEXT), false);
-  assert.equal(workflowAuthorityFor({ deepPtc: true }), AUTHORITY_TEXT + '\n\n' + DEEP_PTC_PRIMARY_TEXT);
-  assert.equal(workflowAuthorityFor({ deepPtc: false }), AUTHORITY_TEXT);
+  assert.equal(workflowAuthorityFor({ deepPtc: true }), DEEP_PTC_PRIMARY_TEXT);
+  assert.equal(workflowAuthorityFor({ deepPtc: false }), '');
   const harness = makeHarness(true);
   const deep = harness.sectionText({ preset: 'deep-ptc' });
   const standard = harness.sectionText({ preset: 'standard' });
-  assert.ok(deep.includes(AUTHORITY_TEXT));
   assert.ok(deep.includes(DEEP_PTC_PRIMARY_TEXT), 'deep-ptc authority section carries the workflow-first block');
-  assert.ok(deep.indexOf(AUTHORITY_TEXT) < deep.indexOf(DEEP_PTC_PRIMARY_TEXT));
   assert.equal(standard.includes(DEEP_PTC_PRIMARY_TEXT), false, 'preset precedence text is scoped to deep-ptc');
   for (const phrase of ['workflow-gate 的流程、格式、判断权与委派规则为主', 'Deep PTC 的 persona 与工具说明为辅', 'Plan by expected size', 'Understand what the user really wants', '显式 /plan 仍按 plan mode', '已授权范围不重问']) assert.ok(DEEP_PTC_PRIMARY_TEXT.includes(phrase), phrase);
   assert.match(PTC_ADAPTATION_RULE, /workflow-gate 规则为主、Deep PTC persona 为辅/);
@@ -232,7 +227,6 @@ test('deep-ptc sessions get a workflow-first precedence block after the persona 
   harness.dispose();
   const disabled = makeHarness(false);
   const off = disabled.sectionText({ preset: 'deep-ptc' });
-  assert.ok(off.includes(AUTHORITY_TEXT));
-  assert.equal(off.includes(DEEP_PTC_PRIMARY_TEXT), false, 'turning the Deep PTC adaptation off removes only the preset-specific block');
+  assert.equal(off.includes(DEEP_PTC_PRIMARY_TEXT), false, 'turning the Deep PTC adaptation off removes the preset-specific block');
   disabled.dispose();
 });
