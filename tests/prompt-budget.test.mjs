@@ -57,6 +57,8 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
   // 上限按实测上调为 1830/1410/260（记于 CHANGELOG/DETAIL）；标准 guidance/锚、SKILL 与其他预算未变。
   // 2026-12-17 委派复查锚衰减（前 30 步每 3 步完整版，之后每 15 步短版）：guidance 1563/1838、规则锚 1163/1417、上一轮锚 1202、
   // SKILL raw 5586/body 5501，新增 delegationRecheckBrief 136（第 45 步短版）；上限按实测上调（记于 CHANGELOG/DETAIL）；delegationRecheck 178 未变。
+  // 2026-12-17 注入面恢复 G1-G5 编号：GUIDANCE 条目1补 G2、规则锚五段加 [G1]..[G5]。
+  // 实剥离 AUTHORITY_TEXT 后实测 guidanceStd 1494 / guidancePtc 1769、anchorStd 1105 / anchorPtc 1359 / anchorPrev 1144，均在上限内，上限不动（字符预算冻结）。
   const budgets = {
     guidanceStd: 1563, guidancePtc: 1838, persona: 300, planMode: 1750,
     anchorStd: 1163, anchorPtc: 1417, anchorPrev: 1202, progress: 150, progressSilent: 165,

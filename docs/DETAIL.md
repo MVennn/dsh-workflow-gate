@@ -19,6 +19,14 @@
 | 自决与提问 | 宿主 USER.md + 用户技能正本 | 判断权与口令由宿主 USER.md 与用户技能正本承载，插件不重复声明（2026-12-17 剥离）；占位符继续、提问卡与 pending 只用于四类例外 |
 | todo 完成即确认 | SKILL + 提示摘要 + 锚点 + preset | 每完成一项立刻 todo_write 标 completed 并推进下一项；禁止攒到收尾；tool-todo 开 reminder（intervalSteps: 4）兜底 |
 
+编号漂移检测（阶段三）：阶段二让两注入面编号从 manifest 派生，但 SKILL 正本五个门标题/技能字段的编号仍手写。lib/rules-manifest.js 的 SKILL_GATE_HEADINGS / SKILL_SKILL_FIELD 存「标题骨架 + GATES 编号引用」（不写死编号），测试从编号组装期望标题并断言 SKILL 正本逐字命中，反向断言映射编号集合等于 GATE_IDS。manifest 改编号忘改 SKILL 时测试即失败（已负向验证）。至此编号单一源覆盖三面（SKILL + 摘要 + 锚点），persona 无编号。
+
+单一规则源（阶段二）：lib/rules-manifest.js 是 G1–G5 编号与语义的唯一来源。提示摘要（lib/index.js）与每轮规则锚（lib/anchor-text.js）的编号都从 GATES 经 plain()/tagged() 派生，测试也从 GATE_IDS 派生断言，编号只在一处定义；两注入面的完整文案仍各面独立（格式/字符预算不同），由 RULES_INVARIANTS 安全网兜底对齐。改造前后输出 SHA256 逐字等价，字符预算不变。
+
+编号可追溯：五门 G1–G5 的编号标签落在两个注入面——lib/index.js 的 GUIDANCE（摘要：条目1=G2 开工复述/分档、条目2=G1 技能/G3 取证、条目3=G4 委派、条目5=G5 收尾；条目4 进度句不属门禁）与 lib/anchor-text.js 每轮规则锚（五段各带 [G1]..[G5] 前缀）。正本 SKILL.md 各门标题与技能字段本就带编号。cordis.patch.yml persona 不带编号（预算余量小）。tests/anchor-text.test.mjs 断言两处注入面均含 G1–G5 且 G2 显式出现。字符预算冻结：本轮加编号后实测仍在上限内，不为编号上调上限或砍门禁措辞。
+
+四副本一致性安全网：tests/anchor-text.test.mjs 的 RULES_INVARIANTS 是机器可读的规则要点清单（每条要点 = id + 四个注入面 skill/anchor/guidance/persona 各自的可命中 needle；persona 预算极小，其不负责的要点记为 null 跳过）。一个测试遍历清单，断言每条要点在每个被约束的面上都能命中，并双向断言 persona 与每个面都被至少一条规则覆盖。改规则时改清单 + 各面文案，测试兜底防「正本改了锚没改」漂移。注意区分：本轮已完成的「阶段二单一源」只统一编号语义、「阶段三漂移检测」校验 SKILL 编号；但「全文案运行时生成/构建期漂移检测」（把四面的完整措辞也做成单一源自动派生）因四面格式/宿主各异、字符余量 <40 暂不做。当前靠清单安全网 + 字符预算测试（prompt-budget.test.mjs）双重防漂移。
+
 ## Deep PTC 适配与设置开关
 
 - workflow-gate 的宿主行在顶层全局注册，选择 `deep-ptc` 会话仍会收到提示摘要、每轮规则锚与 `turn-stopping`；它自带的 preset 是独立的「三段式工作流门面」，不等于 Deep PTC。

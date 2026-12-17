@@ -3,6 +3,11 @@
 ## [0.3.1] - 2026-12-17
 
 ### Changed
+- 子代理校验后修复（2026-12-18）：3 个只读子代理并行校验前几轮全部改动。测试/CI 面全通过；代码面发现 3 处非注入面编号硬编码（index.js skill description「G1–G5 门」、anchor-text.js finalRepairText 两处「G5 模板」），改为从 GATES/GATE_IDS 派生，输出逐字不变；文档面发现 README 徽章 version-0.3.0 滞后于 package.json 0.3.1、DETAIL「阶段 2/3 暂不做」与已完成阶段撞名歧义，均已修正。负向验证（三个子代理各自 G5→G9）一致确认阶段2+阶段3两道网均拦住错号，临时改动全部恢复。CI 53/53。
+- 阶段三·编号漂移检测（2026-12-17）：lib/rules-manifest.js 增加 SKILL_GATE_HEADINGS / SKILL_SKILL_FIELD（骨架 + GATES 编号组装，编号仍只源于 GATES）；tests/anchor-text.test.mjs 新增测试从 manifest 编号组装期望标题，断言 SKILL 正本五个门标题与技能字段逐字命中，并反向断言映射编号集合 == GATE_IDS。改编号忘同步 SKILL 即失败——负向验证 G5→G9 已确认触发（缺「## 5. 最终答复与验证门（G9）」），恢复后全绿。补上阶段二只覆盖两注入面、SKILL 手写编号无校验的缺口。anchor-text 测试 13/13，CI 53/53。
+- 阶段二·单一规则源（2026-12-17）：新增 lib/rules-manifest.js，把 G1–G5 编号与语义收为唯一来源（GATES / GATE_IDS / plain / tagged）；lib/index.js 提示摘要与 lib/anchor-text.js 每轮规则锚的编号改为从清单引用，不再各自硬编码字面 G 编号。tests/anchor-text.test.mjs 的编号断言与 RULES_INVARIANTS 也改用 GATE_IDS 派生。改造前后四注入面 SHA256 逐字等价（guidanceStd 1494 / guidancePtc 1769 / anchorStd 1105 / anchorPtc 1359 不变），字符预算未动。阶段三·漂移检测留待下一步。
+- 注入面恢复 G1–G5 编号可追溯（2026-12-17）：规则摘要（lib/index.js GUIDANCE）第 1 条原只写「分档」漏标 G2，每轮规则锚（lib/anchor-text.js）五段则 G 编号全无，这是看不到 G2 的根因。现摘要第 1 条改为「G2 开工复述/分档」、规则锚五段补 [G2] 分档 / [G1] 技能 / [G3] 取证 / [G4] 委派 / [G5] 收尾；SKILL 正本各门标题本就带编号未改。cordis.patch.yml persona 不带编号（预算余量小，编号归摘要/锚点层）。tests/anchor-text.test.mjs 新增两处注入面 G1–G5 断言；字符实测仍在上限内，prompt-budget.test.mjs 上限不动并记实测。README/DETAIL 同步。
+- 四副本收敛阶段 1+4（2026-12-17）：在 tests/anchor-text.test.mjs 新增机器可读清单 RULES_INVARIANTS（每条规则要点 = 一个 id + 四个注入面的命中 needle），一个测试遍历四面对清单做「每条要点在每面都存在」的双向覆盖断言（另断言 persona 被覆盖、每面至少被一条规则约束）。persona 因预算极小仅约束其实际负责的少数要点、其余为 null 跳过。改规则时改清单 + 各面，测试兜底防同步漂移。不改任何注入面文案与字符预算；阶段 2/3（运行时单一源生成 + 构建期漂移检测）因四面格式/宿主各异、预算余量 <40 字符，本轮不做并写取舍。node tools/ci/check.mjs 51/51（新断言计入后 52/52）。
 - 用户判断权与口令授权归位宿主 USER.md（2026-12-17）：删除 `lib/index.js` 的 `AUTHORITY_TEXT` 硬编码与 order 10250 段的个人授权声明，该段现在只承载 deep-ptc 会话的 workflow-first 主从提示（`DEEP_PTC_PRIMARY_TEXT`），非 deep-ptc 时为空；`STANDARD/PTC` 进度句、`lib/anchor-text.js` 规则锚、`skills/workflow-gate/SKILL.md` §4 改为「判断权与口令遵循 USER.md 与用户技能正本，本插件不重复声明」。README/DETAIL/CHANGELOG 同步，测试删去 AUTHORITY_TEXT 依赖、夹具标题去具体口令。授权细化语义已补写到本机 USER.md，插件侧不再携带任何个人口令/判断权声明，交付给他用户不会空转或越权暗示。
 
 ## [0.3.0] - 2026-12-17

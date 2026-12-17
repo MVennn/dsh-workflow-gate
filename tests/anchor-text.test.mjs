@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { anchorText, progressText, finalRepairText, TODO_CONFIRM_RULE, delegationRecheckText, delegationRecheckDue, DELEGATION_RECHECK_FIRST, DELEGATION_RECHECK_EVERY, DELEGATION_RECHECK_DENSE_UNTIL, DELEGATION_RECHECK_SPARSE_EVERY } from '../lib/anchor-text.js';
 import { WORKFLOW_GUIDANCE } from '../lib/index.js';
+import { GATES, GATE_IDS, tagged, plain, SKILL_GATE_HEADINGS, SKILL_SKILL_FIELD } from '../lib/rules-manifest.js';
 
 test('final-answer slots carry light definitions, not hard thresholds', () => {
   const skill = readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8');
@@ -44,6 +45,18 @@ test('rule anchor explains gates for the turn', () => {
   assert.match(s, /≤40/);
   assert.match(s, /上一轮无遗漏/);
   assert.doesNotMatch(s, /YG/i);
+});
+
+test('G1-G5 gate labels are traceable in both injected surfaces', () => {
+  const anchor = anchorText(1, '');
+  const guidance = WORKFLOW_GUIDANCE;
+  for (const [text, label] of [[anchor, 'anchor'], [guidance, 'guidance']]) {
+    for (const gate of GATE_IDS) {
+      assert.ok(text.includes(gate), label + ' missing gate label: ' + gate);
+    }
+  }
+  assert.match(guidance, /G2 开工复述/);
+  assert.match(anchor, /\[G2\] 分档/);
 });
 
 test('progress anchor names step and does not count silence at zero', () => {
@@ -186,4 +199,77 @@ test('delegation recheck decays after 30 steps and never asks to resend the open
   assert.match(skill, /前 30 步每 3 步、之后每 15 步/);
   assert.match(skill, /后段只用短版/);
   assert.match(skill, /复查不重发开工复述、不改写开工表/);
+});
+
+// ── 四副本收敛：规则要点清单驱动的一致性安全网 ─────────────────────────
+// 每条规则要点是机器可读正本；四个注入面（skill 正本 / 提示摘要 / 每轮规则锚 / persona）
+// 各自措辞与长度不同，但必须都能被清单里的 needle 命中。改规则时改清单 + 各面，本测试兜底防漂移。
+// persona 预算极小（288/300）且只负责少数要点，值为 null 表示该条不约束 persona。
+const RULES_INVARIANTS = [
+  { id: 'G1-G5 编号可追溯', surfaces: {
+    skill: GATE_IDS,
+    anchor: GATE_IDS.map((id) => '[' + id + ']'),
+    guidance: [GATE_IDS[0], plain(GATES.OPENING) + ' 开工复述', GATE_IDS[2], GATE_IDS[3], GATE_IDS[4]], persona: null,
+  } },
+  { id: '开工两列五项竖排表', surfaces: {
+    skill: ['两列五项竖排表'], anchor: ['两列五项竖排表'],
+    guidance: ['两列五项竖排表'], persona: ['两列五项竖排开工表'],
+  } },
+  { id: '进度首行 40 字以内', surfaces: {
+    skill: ['40 字'], anchor: ['40 字'], guidance: ['40 字'], persona: ['40 字'],
+  } },
+  { id: 'todo 完成即确认', surfaces: {
+    skill: ['完成即确认'], anchor: ['完成即确认'],
+    guidance: ['完成即确认'], persona: ['每完成一个 todo 小任务立刻 todo_write'],
+  } },
+  { id: '最终答复标题起 + 横幅 + 独立分隔', surfaces: {
+    skill: ['最终答复首字符', '横幅'], anchor: ['最终答复 # 起', '横幅'],
+    guidance: ['最终答复 # 起', '横幅'], persona: ['最终答复以 # 起', '横幅'],
+  } },
+  { id: '委派按收益判断', surfaces: {
+    skill: ['按收益判断'], anchor: ['按收益判断'],
+    guidance: ['按收益判断'], persona: ['委派判据'],
+  } },
+  { id: '取证 A/B/C 三档', surfaces: {
+    skill: ['A 免搜', 'B 轻搜', 'C 全搜'], anchor: ['A 免搜/B 轻搜/C 全搜'],
+    guidance: ['A 免搜/B 轻搜/C 全搜'], persona: null,
+  } },
+];
+
+test('rules-invariants: every core rule is present on every injected surface', () => {
+  const surfaces = {
+    skill: readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8'),
+    anchor: anchorText(1, ''),
+    guidance: WORKFLOW_GUIDANCE,
+    persona: readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8'),
+  };
+  for (const rule of RULES_INVARIANTS) {
+    for (const [name, needles] of Object.entries(rule.surfaces)) {
+      if (needles === null) continue;
+      for (const needle of needles) {
+        assert.ok(surfaces[name].includes(needle), rule.id + ' missing on ' + name + ': ' + needle);
+      }
+    }
+  }
+  // 双向：清单须真的覆盖 persona，且每个面至少被一条规则约束，防止清单空转。
+  assert.ok(RULES_INVARIANTS.some(r => r.surfaces.persona !== null), 'persona must be covered');
+  for (const name of Object.keys(surfaces)) {
+    assert.ok(RULES_INVARIANTS.some(r => r.surfaces[name] !== null), name + ' has no invariant');
+  }
+});
+
+// ── 阶段三·编号漂移检测 ─────────────────────────────────────────────────
+// SKILL 正本的五个门标题与技能字段编号是手写的。这里从 manifest 的编号(GATES)组装
+// 期望字符串并断言逐字命中：manifest 改了编号却忘改 SKILL 时，此测试立即失败。
+test('gate IDs stay in sync between manifest and SKILL headings', () => {
+  const skill = readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8');
+  for (const heading of Object.values(SKILL_GATE_HEADINGS)) {
+    const expected = heading.prefix + plain(heading.gate) + '）';
+    assert.ok(skill.includes(expected), 'SKILL missing gate heading: ' + expected);
+  }
+  const skillField = SKILL_SKILL_FIELD.prefix + plain(SKILL_SKILL_FIELD.gate) + '）';
+  assert.ok(skill.includes(skillField), 'SKILL missing skill field: ' + skillField);
+  // 反向：manifest 编号集合须与 GATE_IDS 完全一致，防止标题映射漏门或错号。
+  const mapped = Object.values(SKILL_GATE_HEADINGS).map((h) => plain(h.gate)).concat(plain(SKILL_SKILL_FIELD.gate));
+  assert.deepEqual([...mapped].sort(), [...GATE_IDS].sort());
 });
