@@ -71,7 +71,7 @@
 ## 用户判断权与口令授权（2026-12-16 建立，2026-12-17 剥离个人声明）
 
 - 背景：`deep-ptc` preset persona suffix 排在 order 10200，其中「>20 分钟先给计划并等批准」「不确定先问」「列选项」等通用默认与用户 `USER.md` 里的判断权冲突；旧的 `dsh-purge` postPrompt（10250）覆盖层已退役。只写在指导摘要/锚点（order 160）里会在长 persona 之前被后文压过。
-- 宿主提示层：`lib/index.js` 的 `apply()` 在原有摘要段之外注册 `ctx.systemPrompt.section({ name: 'plugin:workflow-gate-authority', order: 10250, text: (scope) => workflowAuthorityFor({ deepPtc: isPtc(scope?.agent?.session) }) })`，cleanup 一并释放。该段现在只为 `deep-ptc` 会话追加 `DEEP_PTC_PRIMARY_TEXT`（workflow-first 主从提示）；用户判断权与口令授权已于 2026-12-17 从插件剥离、归位宿主 `USER.md` 与用户技能正本，插件不再注入个人授权，详见下节「用户判断权与口令归位」。
+- 宿主提示层：`lib/index.js` 的 `apply()` 在原有摘要段之外注册 `ctx.systemPrompt.section({ name: 'plugin:workflow-gate-authority', order: 10250, text: (scope) => workflowAuthorityFor({ deepPtc: isPtc(scope?.agent?.session) }) })`，cleanup 一并释放。该段现在只为 `deep-ptc` 会话追加 `DEEP_PTC_PRIMARY_TEXT`（workflow-first 主从提示）；用户判断权与口令授权已于 2026-12-17 从插件剥离、归位宿主 `USER.md` 与用户技能正本，插件不再注入个人授权，详见本节「用户判断权与口令授权」。
 - 同步面（2026-12-17 剥离后）：`skills/workflow-gate/SKILL.md` §4 自决条、guidance 的 STANDARD/PTC 进度自决句、`lib/anchor-text.js` 的每轮规则锚都改为「判断权与口令遵循 USER.md 与用户技能正本，本插件不重复声明」；authority 段只承载 deep-ptc 主从提示。`tests/ptc-adaptation.test.mjs` 断言 order=10250、非 deep-ptc 时 authority 段为空、锚点含「不重复声明」；`tests/prompt-budget.test.mjs` 按剥离后实测收紧上限。
 - 2026-12-16 实测：`node tools/ci/check.mjs` → 42 tests, 42 pass, fail 0, exit 0。guidanceStd 1446（上限 1450）、guidancePtc 1617（1620）；anchorStd 1061（1080）、anchorPtc 1233（1255）、anchorPrev 1100（1120）；SKILL raw 5041（5270）、body 4956（5185）。
 - 边界：本插件不再声明用户授权，判断权与口令完全交由宿主 `USER.md` 与用户技能正本；不修改宿主审批/沙箱/安全策略，也不读取或注入 `~/.dsh` 文件；本仓不依赖个人路径、不点名具体口令正本。已有会话保留启动时提示/插件版本，需新会话或重载后才看到剥离后的段。
