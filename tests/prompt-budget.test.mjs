@@ -58,12 +58,13 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
   // 2026-12-17 委派复查锚衰减（前 30 步每 3 步完整版，之后每 15 步短版）：guidance 1563/1838、规则锚 1163/1417、上一轮锚 1202、
   // SKILL raw 5586/body 5501，新增 delegationRecheckBrief 136（第 45 步短版）；上限按实测上调（记于 CHANGELOG/DETAIL）；delegationRecheck 178 未变。
   // 2026-12-18 新增「交付前对账（完成语义闭环）+ 压缩后记忆指针复核」于 SKILL §5 / GUIDANCE / 规则锚：SKILL raw 5593/body 5508（各 +7），guidance 1537/1812、锚 1148/1402/1187 均在上限内；上限按实测上调（记于 CHANGELOG/DETAIL）。
+  // 2026-12-18 新增「不可逆判据」于 SKILL §4 自决条 + DEEP_PTC_PRIMARY_TEXT：SKILL raw 5653/body 5568（各 +60），guidance/锚四副本不动；上限按实测上调（记于 CHANGELOG/DETAIL）。
   // 2026-12-17 注入面恢复 G1-G5 编号：GUIDANCE 条目1补 G2、规则锚五段加 [G1]..[G5]。
   // 实剥离 AUTHORITY_TEXT 后实测 guidanceStd 1494 / guidancePtc 1769、anchorStd 1105 / anchorPtc 1359 / anchorPrev 1144，均在上限内，上限不动（字符预算冻结）。
   const budgets = {
     guidanceStd: 1563, guidancePtc: 1838, persona: 300, planMode: 1750,
     anchorStd: 1163, anchorPtc: 1417, anchorPrev: 1202, progress: 150, progressSilent: 165,
-    todo: 77, ptcRule: 260, repairLight: 170, repairFull: 385, skillRaw: 5593, skillBody: 5508,
+    todo: 77, ptcRule: 260, repairLight: 170, repairFull: 385, skillRaw: 5653, skillBody: 5568,
     delegationRecheck: 178, delegationRecheckBrief: 136,
   };
   for (const [key, max] of Object.entries(budgets)) {

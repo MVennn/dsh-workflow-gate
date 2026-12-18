@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.3] - 2026-12-18
+
+### Added
+
+- 四类请示的「不可逆」判据（2026-12-18）：此前插件只在四类例外里标「不可逆」、无精确判据，个人判断权与授权细化 12-17 已归位宿主 USER.md。本轮把其中可通用的唯一一条——判据——补回插件：仅无备份且无法一句话恢复的破坏才算不可逆；有备份、可重建、本轮产物、缓存/临时文件的清理/删除不请示，原始备份与用户红线不自行删，系统安全/凭据/宿主拒绝仍是硬约束。落地两处：`skills/workflow-gate/SKILL.md` §4 自决条（通用，非 deep-ptc 亦生效）与 `lib/index.js` 的 `DEEP_PTC_PRIMARY_TEXT`（deep-ptc authority 段近位）。guidance/anchor/persona 四副本继续「不重复声明个人授权」口径、不动（四类请示清单本就不在四副本里）。`tests/ptc-adaptation.test.mjs` 补判据短语断言，`tests/prompt-budget.test.mjs` 按实测上调 SKILL raw 5593→5653、body 5508→5568（各 +60）并记注释；README/DETAIL 同步。node tools/ci/check.mjs 全绿（exit 0）。
+
 ## [0.3.2] - 2026-12-18
 
 ### Changed

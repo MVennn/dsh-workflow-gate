@@ -221,7 +221,7 @@ test('deep-ptc sessions get a workflow-first precedence block after the persona 
   const standard = harness.sectionText({ preset: 'standard' });
   assert.ok(deep.includes(DEEP_PTC_PRIMARY_TEXT), 'deep-ptc authority section carries the workflow-first block');
   assert.equal(standard.includes(DEEP_PTC_PRIMARY_TEXT), false, 'preset precedence text is scoped to deep-ptc');
-  for (const phrase of ['workflow-gate 的流程、格式、判断权与委派规则为主', 'Deep PTC 的 persona 与工具说明为辅', 'Plan by expected size', 'Understand what the user really wants', '显式 /plan 仍按 plan mode', '已授权范围不重问']) assert.ok(DEEP_PTC_PRIMARY_TEXT.includes(phrase), phrase);
+  for (const phrase of ['workflow-gate 的流程、格式、判断权与委派规则为主', 'Deep PTC 的 persona 与工具说明为辅', 'Plan by expected size', 'Understand what the user really wants', '显式 /plan 仍按 plan mode', '已授权范围不重问', '不可逆仅指无备份且无法一句话恢复的破坏', '缓存临时清理/删除不请示']) assert.ok(DEEP_PTC_PRIMARY_TEXT.includes(phrase), phrase);
   assert.match(PTC_ADAPTATION_RULE, /workflow-gate 规则为主、Deep PTC persona 为辅/);
   assert.ok(anchorText(1, '', { deepPtc: true }).includes(PTC_ADAPTATION_RULE));
   harness.dispose();

@@ -17,7 +17,7 @@
 | 委派（G4） | SKILL + 提示摘要 | 由 AI 按收益判断，不设默认或数量阈值；有真正独立可验收的分片、可并行的成批只读取证，或独立审查/多视角/跨轮调研确有价值时再派；小任务、强依赖不可拆、写域重叠或自己做更快可直做；仍保留委派格、一事一主、分工表与任务书、失败打回原 owner；委派格须当场写 派/不派（禁待定或先看主线再考虑，开工表格式门禁含语义校验）；同轮前 30 步每 3 步、之后每 15 步投委派复查锚（后段短版），有新分片当步派、不重发开工复述 |
 | 验证（G5） | SKILL + 提示摘要 + 收尾门禁 | 测试/检查 exit code、回读、失败项恢复、收尾格式校验 |
 | 完成语义闭环 | SKILL + 提示摘要 + 规则锚 | 写最终答复前把「做完的标志」与用户本轮原话逐条比对验证证据，缺口补做或标 [待补]，不把未验证写成已完成；压缩后按记忆指针复核（grep 确认所指文件/行号），证据不足的指针不写进结论 |
-| 自决与提问 | 宿主 USER.md + 用户技能正本 | 判断权与口令由宿主 USER.md 与用户技能正本承载，插件不重复声明（2026-12-17 剥离）；占位符继续、提问卡与 pending 只用于四类例外 |
+| 自决与提问 | 宿主 USER.md + 用户技能正本 | 判断权与口令由宿主 USER.md 与用户技能正本承载，插件不重复声明个人授权（2026-12-17 剥离）；占位符继续、提问卡与 pending 只用于四类例外；四类请示中的「不可逆」由插件给出判据：无备份且无法一句话恢复才算破坏，有备份/可重建/本轮产物/缓存临时清理不请示（2026-12-18 新增） |
 | todo 完成即确认 | SKILL + 提示摘要 + 锚点 + preset | 每完成一项立刻 todo_write 标 completed 并推进下一项；禁止攒到收尾；tool-todo 开 reminder（intervalSteps: 4）兜底 |
 
 编号漂移检测（阶段三）：阶段二让两注入面编号从 manifest 派生，但 SKILL 正本五个门标题/技能字段的编号仍手写。lib/rules-manifest.js 的 SKILL_GATE_HEADINGS / SKILL_SKILL_FIELD 存「标题骨架 + GATES 编号引用」（不写死编号），测试从编号组装期望标题并断言 SKILL 正本逐字命中，反向断言映射编号集合等于 GATE_IDS。manifest 改编号忘改 SKILL 时测试即失败（已负向验证）。至此编号单一源覆盖三面（SKILL + 摘要 + 锚点），persona 无编号。
@@ -89,6 +89,7 @@
 - 背景：`deep-ptc` preset persona suffix 排在 order 10200，其中「>20 分钟先给计划并等批准」「不确定先问」「列选项」等通用默认与用户 `USER.md` 里的判断权冲突；旧的 `dsh-purge` postPrompt（10250）覆盖层已退役。只写在指导摘要/锚点（order 160）里会在长 persona 之前被后文压过。
 - 宿主提示层：`lib/index.js` 的 `apply()` 在原有摘要段之外注册 `ctx.systemPrompt.section({ name: 'plugin:workflow-gate-authority', order: 10250, text: (scope) => workflowAuthorityFor({ deepPtc: isPtc(scope?.agent?.session) }) })`，cleanup 一并释放。该段现在只为 `deep-ptc` 会话追加 `DEEP_PTC_PRIMARY_TEXT`（workflow-first 主从提示）；用户判断权与口令授权已于 2026-12-17 从插件剥离、归位宿主 `USER.md` 与用户技能正本，插件不再注入个人授权，详见本节「用户判断权与口令授权」。
 - 同步面（2026-12-17 剥离后）：`skills/workflow-gate/SKILL.md` §4 自决条、guidance 的 STANDARD/PTC 进度自决句、`lib/anchor-text.js` 的每轮规则锚都改为「判断权与口令遵循 USER.md 与用户技能正本，本插件不重复声明」；authority 段只承载 deep-ptc 主从提示。`tests/ptc-adaptation.test.mjs` 断言 order=10250、非 deep-ptc 时 authority 段为空、锚点含「不重复声明」；`tests/prompt-budget.test.mjs` 按剥离后实测收紧上限。
+- 不可逆判据归位（2026-12-18）：四类请示里的「不可逆」此前只有标签、无判据。新增通用判据——仅无备份且无法一句话恢复的破坏才算不可逆；有备份、可重建、本轮产物、缓存/临时文件的清理/删除不请示，原始备份与用户红线不自行删，系统安全/凭据/宿主拒绝仍是硬约束。落地两处：`skills/workflow-gate/SKILL.md` §4 自决条（通用，非 deep-ptc 亦生效）与 `lib/index.js` 的 `DEEP_PTC_PRIMARY_TEXT`（deep-ptc authority 段近位）；guidance/anchor/persona 四副本继续「不重复声明」口径、不动。`tests/ptc-adaptation.test.mjs` 补判据短语断言，`tests/prompt-budget.test.mjs` 按实测上调 SKILL raw 5593→5653、body 5508→5568（各 +60）。
 - 2026-12-16 实测：`node tools/ci/check.mjs` → 42 tests, 42 pass, fail 0, exit 0。guidanceStd 1446（上限 1450）、guidancePtc 1617（1620）；anchorStd 1061（1080）、anchorPtc 1233（1255）、anchorPrev 1100（1120）；SKILL raw 5041（5270）、body 4956（5185）。
 - 边界：本插件不再声明用户授权，判断权与口令完全交由宿主 `USER.md` 与用户技能正本；不修改宿主审批/沙箱/安全策略，也不读取或注入 `~/.dsh` 文件；本仓不依赖个人路径、不点名具体口令正本。已有会话保留启动时提示/插件版本，需新会话或重载后才看到剥离后的段。
 

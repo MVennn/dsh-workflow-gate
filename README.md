@@ -6,7 +6,7 @@
 
   <p>给 DSH 会话装上一套三段式工作门面：开工复述、进度句、最终答复。</p>
 
-  <p><a href="https://github.com/MVennn/dsh-workflow-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MVennn/dsh-workflow-gate/ci.yml?branch=main" alt="CI"></a> <a href="https://github.com/MVennn/dsh-workflow-gate/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MVennn/dsh-workflow-gate" alt="License"></a> <img src="https://img.shields.io/badge/DSH-%5E0.3.0--rc.2-4f46e5" alt="DSH ^0.3.0-rc.2"> <img src="https://img.shields.io/badge/version-0.3.2-16a34a" alt="version 0.3.2"></p>
+  <p><a href="https://github.com/MVennn/dsh-workflow-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MVennn/dsh-workflow-gate/ci.yml?branch=main" alt="CI"></a> <a href="https://github.com/MVennn/dsh-workflow-gate/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MVennn/dsh-workflow-gate" alt="License"></a> <img src="https://img.shields.io/badge/DSH-%5E0.3.0--rc.2-4f46e5" alt="DSH ^0.3.0-rc.2"> <img src="https://img.shields.io/badge/version-0.3.3-16a34a" alt="version 0.3.3"></p>
 </div>
 
 ## 这是什么
@@ -54,7 +54,7 @@ dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名�
 
 完整口径见 [workflow-gate 规则](https://github.com/MVennn/dsh-workflow-gate/blob/main/skills/workflow-gate/SKILL.md) 与 [机制说明](https://github.com/MVennn/dsh-workflow-gate/blob/main/docs/DETAIL.md)。
 
-- 判断权与口令：由宿主 `USER.md` 与用户已启用的技能正本承载，本插件不重复声明个人授权（2026-12-17 剥离）；插件在 preset persona 之后（order 10250）只注入 deep-ptc 会话的 workflow-first 主从提示。系统安全、凭据与宿主拒绝仍是硬边界，详见 docs/DETAIL.md。
+- 判断权与口令：由宿主 `USER.md` 与用户已启用的技能正本承载，本插件不重复声明个人授权（2026-12-17 剥离）；插件在 preset persona 之后（order 10250）只注入 deep-ptc 会话的 workflow-first 主从提示。四类请示中的「不可逆」由插件给出判据：仅无备份且无法一句话恢复的破坏才算，有备份/可重建/本轮产物/缓存临时清理不请示（2026-12-18）；系统安全、凭据与宿主拒绝仍是硬边界，详见 docs/DETAIL.md。
 
 ## 卸载
 
