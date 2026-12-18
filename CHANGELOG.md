@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.4] - 2026-12-18
+
+### Changed
+
+- 三项完成度/效率优化（2026-12-18）：① 委派复查锚文案瘦身腾预算——完整版 178→166、短版 136→130 字符，净瘦身不下调任何注入面上限；② 最大假设中途复核——复查锚完整版/短版、GUIDANCE（lib/index.js）、SKILL §3 均补「顺带复核开工表最大假设是否仍成立」，把开工表风险预判接入中后段复查点；③ 收尾对账升级为可判定断言——finalFormatIssues 在 requireSections 模式校验「验证证据」区块含可机读标记（命令 / exit code / 测试数 / 路径:行号），空泛「已验证」回注修正，只判形状不判真伪（宿主事件拿不到工具输出流，故为纯文本自洽门禁）。同步 README/DETAIL，tests/final-format.test.mjs 与 turn-anchor-guard/anchor-text 断言随文案更新。实测：guidanceStd/Ptc 1549/1824、锚 Std/Ptc/上轮 1148/1402/1187、SKILL raw/body 5627/5542、复查锚 166/130，全部在既有上限内。`node tools/ci/check.mjs` exit 0。
 ## [0.3.3] - 2026-12-18
 
 ### Added

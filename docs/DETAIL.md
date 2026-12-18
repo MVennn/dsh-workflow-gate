@@ -15,7 +15,7 @@
 | 门面可见（G2） | SKILL + 提示摘要 | 开工复述（标题、横幅、`---` 上下各留空行后直接列两列五项竖排表：左列项名、右列值，无「开工表」标题行，禁止横排五列）、进度句、最终答复骨架（相邻二级区块用独立一行 `---` 分隔，收尾拦截不合规） |
 | 取证（G3） | SKILL | A 免搜 / B 轻搜 / C 全搜；事实卡与免搜留痕 |
 | 委派（G4） | SKILL + 提示摘要 | 由 AI 按收益判断，不设默认或数量阈值；有真正独立可验收的分片、可并行的成批只读取证，或独立审查/多视角/跨轮调研确有价值时再派；小任务、强依赖不可拆、写域重叠或自己做更快可直做；仍保留委派格、一事一主、分工表与任务书、失败打回原 owner；委派格须当场写 派/不派（禁待定或先看主线再考虑，开工表格式门禁含语义校验）；同轮前 30 步每 3 步、之后每 15 步投委派复查锚（后段短版），有新分片当步派、不重发开工复述 |
-| 验证（G5） | SKILL + 提示摘要 + 收尾门禁 | 测试/检查 exit code、回读、失败项恢复、收尾格式校验 |
+| 验证（G5） | SKILL + 提示摘要 + 收尾门禁 | 测试/检查 exit code、回读、失败项恢复、收尾格式校验；收尾校验「验证证据」含可判定标记（命令/exit code/测试数/路径:行号），空泛「已验证」回注（只判形状不判真伪） |
 | 完成语义闭环 | SKILL + 提示摘要 + 规则锚 | 写最终答复前把「做完的标志」与用户本轮原话逐条比对验证证据，缺口补做或标 [待补]，不把未验证写成已完成；压缩后按记忆指针复核（grep 确认所指文件/行号），证据不足的指针不写进结论 |
 | 自决与提问 | 宿主 USER.md + 用户技能正本 | 判断权与口令由宿主 USER.md 与用户技能正本承载，插件不重复声明个人授权（2026-12-17 剥离）；占位符继续、提问卡与 pending 只用于四类例外；四类请示中的「不可逆」由插件给出判据：无备份且无法一句话恢复才算破坏，有备份/可重建/本轮产物/缓存临时清理不请示（2026-12-18 新增） |
 | todo 完成即确认 | SKILL + 提示摘要 + 锚点 + preset | 每完成一项立刻 todo_write 标 completed 并推进下一项；禁止攒到收尾；tool-todo 开 reminder（intervalSteps: 4）兜底 |
@@ -69,7 +69,7 @@
 
 - 背景：上一轮判断指出，委派规则只在每轮 step 1 规则锚与静态提示里最密；Deep PTC 适配下 `turn-anchor` 在 step≥2 直接返回进度锚（交给原生），开局之后再无委派提醒。开工表格式校验 `openingFormatIssues` 只验五项非空，`委派` 格写「先看主线再考虑/待定」也能过，等于把「已填格」伪装成「已判断」；又没有重开/复查点，忘了复查时其余门禁全绿。开工复述只发一次是保留约束。
 - 开工表语义校验：`lib/turn-anchor.js` 的 `delegationCellIssue()` 要求 `委派` 格以 `派：`/`不派：` 开头、冒号后非空，且 `派` 后是首个子任务、`不派` 后是原因+对象；不含「待定/未定/先看主线再考虑/稍后再定」等挂起措辞（去除外围反引号后判断）。不合规与空值/横排等一起进入既有 `opening-format` 回注链路（turn-stopping 与 pre-step 共享每轮最多 1 次），不是新增硬失败；`不派` 只约束开工时结论，不封死中后段改派。
-- 委派复查锚：`lib/anchor-text.js` 新增 `delegationRecheckText(step)` 与步点 `delegationRecheckDue(step)`（`DELEGATION_RECHECK_FIRST=3`、`DELEGATION_RECHECK_EVERY=3`，即第 3、6、9… 步）；`installTurnAnchor` 在 `agent/pre-step` 投递一条 `source.kind='plugin:workflow-gate:delegation-recheck'` 的内部通知，文案要求按已拿到的事实回看：出现真正独立可验收/可并行或值得独立审查的分片且未派→当步就派（同条 `todo_write` 补派发/验收项、列分工、立即发；已派不重派），没有→照常写进度句继续、不硬凑、不用回复本锚。PTC 下也投（进度锚仍由原生提醒接管）；`isInternalNotice` 纳入该 kind，静默计数、开工缺口与待修正判断都跳过它；同一轮同一步去重，`turn/end` 清理状态。
+- 委派复查锚：`lib/anchor-text.js` 新增 `delegationRecheckText(step)` 与步点 `delegationRecheckDue(step)`（`DELEGATION_RECHECK_FIRST=3`、`DELEGATION_RECHECK_EVERY=3`，即第 3、6、9… 步）；`installTurnAnchor` 在 `agent/pre-step` 投递一条 `source.kind='plugin:workflow-gate:delegation-recheck'` 的内部通知，文案要求按已拿到的事实回看：出现真正独立可验收/可并行或值得独立审查的分片且未派→当步就派（同条 `todo_write` 补派发/验收项、列分工、立即发；已派不重派），并顺带复核开工表「最大假设」是否仍成立；没有→照常写进度句继续、不硬凑、不用回复本锚。PTC 下也投（进度锚仍由原生提醒接管）；`isInternalNotice` 纳入该 kind，静默计数、开工缺口与待修正判断都跳过它；同一轮同一步去重，`turn/end` 清理状态。
 - 实机复验修正（2026-12-16）：重启后第 3 步仍未见复查锚。读运行中的 DSH `agent-loop` 源码确认 `agent/pre-step` payload 的 `messages` 只是本步 inbox 领取的新消息（默认 enter 再附 runtime context），不是整段历史；工具续轮时 `claimed` 通常为空。旧 `insertAfterBase` 用 `base.includes(...)` 找锚点，base 为空时永远找不到并直接返回 decision，导致所有 step≥2 注入（委派复查锚、进度锚、开工修正回注）静默丢失。修复：base 非空时按引用/id/内容对应项后插入；base 为空或找不到对应项时插到最前（下一条 pre-step 消息）。补两项回归：空 claimed base 下 PTC 第 3 步复查锚与标准第 2 步进度锚都仍在；下游克隆 message 对象仍能定位。
 - 不变量：复查**不重发开工复述、不改写开工表**，开工复述仍只发一次；中段改派直接在当步执行并留 todo/分工。规则正本 `skills/workflow-gate/SKILL.md` §1/§3/§4、GUIDANCE（`lib/index.js`）、规则锚（`lib/anchor-text.js`）、README 与测试同步。
 - 验证（2026-12-16）：`node tools/ci/check.mjs` exit 0，50/50 通过（新增 7 项：委派复查文案与步点、委派格语义拒绝与回注、PTC 第 3/6/9 步投递+同轮同步去重+不算进度锚、标准会话同样投递且规则锚每轮仅一次、收尾格式修正待回期间不投并在答复后恢复；空 claimed base 下复查锚/进度锚仍插入、下游克隆消息仍能定位）。提示面实测：guidance Std/Ptc 1546/1739、规则锚 Std/Ptc/上轮 1146/1318/1185、SKILL body/raw 5450/5535、委派复查锚 178；`tests/prompt-budget.test.mjs` 上限按实测上调（记于 CHANGELOG）。
@@ -78,11 +78,14 @@
 ## 委派复查锚衰减（2026-12-17）
 
 - 背景：上一版 `delegationRecheckDue` 固定每 3 步投到任意大步骤；第 171 步仍每 3 步等频提醒，边际价值接近零，还制造习惯性忽略。用户确认「你去修改即可」：把提醒随步数衰减、留低频兜底。
-- 步点（`lib/anchor-text.js`）：`DELEGATION_RECHECK_DENSE_UNTIL=30`、`DELEGATION_RECHECK_SPARSE_EVERY=15`；前 30 步仍每 3 步（3、6、…、30，完整版），第 31 步起只在第 45、60、75… 步投短版。`delegationRecheckText(step)` 在 step>30 时返回短版：保留当步派（同条 todo_write 补派发/验收项、一事一主、已派不重派）、无则忽略、不硬凑、不重发开工复述与开工表；不再复述完整背景。投递 kind、内部通知判定、同轮同一步去重、`turn/end` 清理全部不变。
+- 步点（`lib/anchor-text.js`，2026-12-18 起文案净瘦身并承载最大假设复核：完整版 178→166、短版 136→130 字符）：`DELEGATION_RECHECK_DENSE_UNTIL=30`、`DELEGATION_RECHECK_SPARSE_EVERY=15`；前 30 步仍每 3 步（3、6、…、30，完整版），第 31 步起只在第 45、60、75… 步投短版。`delegationRecheckText(step)` 在 step>30 时返回短版：保留当步派（同条 todo_write 补派发/验收项、一事一主、已派不重派）、顺带复核最大假设、无则忽略、不硬凑、不重发开工复述与开工表；不再复述完整背景。投递 kind、内部通知判定、同轮同一步去重、`turn/end` 清理全部不变。
 - 不做「写不派即停投」的状态开关：口头承诺不可验证，开了等于提前解除提醒；新分片也可能在后段才出现。也不按 todo/文件事件补投完整版（pre-step 输入没有稳定的阶段边界信号），只用确定的步数表保底。
 - 同步：`skills/workflow-gate/SKILL.md` §3、GUIDANCE 与规则锚（`lib/anchor-text.js`）、README、CHANGELOG；`tests/anchor-text.test.mjs` 覆盖 1..120 的步点表、30 步仍为完整版、45 步短版更短且保留要点、三处规则文案；`tests/turn-anchor-guard.test.mjs` 覆盖第 30/45 步投递与第 33/44/46 步不投；`tests/prompt-budget.test.mjs` 按实测上调并加短版预算。
 - 实测预算（2026-12-17）：guidanceStd 1563、guidancePtc 1838、anchorStd 1163、anchorPtc 1417、anchorPrev 1202、skillRaw 5586、skillBody 5501；`delegationRecheck` 178 未变，新增 `delegationRecheckBrief` 136；步点表断言含第 171 步不投。
 - 验证（2026-12-17）：`node tools/ci/check.mjs` exit 0，tests 50 / pass 50 / fail 0，facade、links、docs index、assets、syntax 全过；定向 `node --test tests/anchor-text.test.mjs tests/turn-anchor-guard.test.mjs tests/prompt-budget.test.mjs` 亦 exit 0。
+
+- 可判定证据门禁（2026-12-18）：`finalFormatIssues(requireSections:true)` 在校验 G5 五区块与独立 `---` 后，再扫「验证证据」区块是否含可机读标记（命令关键字 node/npm/pnpm/pwsh/git/python 等 / `exit code: N` / pass/fail/通过/失败 / `路径:行号`）。空泛「已验证」回注 `验证证据缺少可判定标记（命令 / exit code / 测试数 或 路径:行号）`，沿用每轮最多 2 次修正；只判证据形状不判真伪——宿主 `session/event` 只有 `tool/call` 无工具输出流，故为纯文本自洽门禁，真实对账仍靠 SKILL §5「交付前对账」。落点 `lib/anchor-text.js`，测试 `tests/final-format.test.mjs`。
+- 实测预算（2026-12-18，三项优化后）：guidanceStd/Ptc 1549/1824、anchorStd/Ptc/上轮 1148/1402/1187、SKILL raw/body 5627/5542、复查锚 166/130（完整/短版），全部在既有上限内、无上调；净瘦身腾出的空间承载最大假设复核句。
 
 ## 用户判断权与口令授权（2026-12-16 建立，2026-12-17 剥离个人声明）
 

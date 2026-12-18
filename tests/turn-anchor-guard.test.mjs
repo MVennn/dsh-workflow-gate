@@ -469,7 +469,8 @@ test('delegation recheck anchor fires on the decayed schedule in Deep PTC, dedup
   const brief45 = await at(45);
   assert.deepEqual(kindsOf(brief45), ['plugin:workflow-gate:delegation-recheck']);
   assert.match(steerText(brief45.messages.at(-1)), /委派复查锚 · 第 45 步/);
-  assert.match(steerText(brief45.messages.at(-1)), /有真正独立可验收/);
+  assert.match(steerText(brief45.messages.at(-1)), /有独立可验收/);
+  assert.match(steerText(brief45.messages.at(-1)), /最大假设/);
   assert.doesNotMatch(steerText(brief45.messages.at(-1)), /按现已拿到的事实回看委派/);
   assert.deepEqual(kindsOf(await at(46)), []);
   assert.deepEqual(kindsOf(await at(60)), ['plugin:workflow-gate:delegation-recheck']);

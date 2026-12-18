@@ -59,6 +59,7 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
   // SKILL raw 5586/body 5501，新增 delegationRecheckBrief 136（第 45 步短版）；上限按实测上调（记于 CHANGELOG/DETAIL）；delegationRecheck 178 未变。
   // 2026-12-18 新增「交付前对账（完成语义闭环）+ 压缩后记忆指针复核」于 SKILL §5 / GUIDANCE / 规则锚：SKILL raw 5593/body 5508（各 +7），guidance 1537/1812、锚 1148/1402/1187 均在上限内；上限按实测上调（记于 CHANGELOG/DETAIL）。
   // 2026-12-18 新增「不可逆判据」于 SKILL §4 自决条 + DEEP_PTC_PRIMARY_TEXT：SKILL raw 5653/body 5568（各 +60），guidance/锚四副本不动；上限按实测上调（记于 CHANGELOG/DETAIL）。
+  // 2026-12-18 三项优化（复查锚瘦身+最大假设复核+可判定证据门禁）：复查锚净瘦身 178→166 / 短版 136→130，GUIDANCE 补最大假设复核句，SKILL raw 5627/body 5542（净减）；实测 guidanceStd 1549 / guidancePtc 1824 / anchorStd 1148 / anchorPtc 1402 / anchorPrev 1187，均在上限内、上限不动。
   // 2026-12-17 注入面恢复 G1-G5 编号：GUIDANCE 条目1补 G2、规则锚五段加 [G1]..[G5]。
   // 实剥离 AUTHORITY_TEXT 后实测 guidanceStd 1494 / guidancePtc 1769、anchorStd 1105 / anchorPtc 1359 / anchorPrev 1144，均在上限内，上限不动（字符预算冻结）。
   const budgets = {

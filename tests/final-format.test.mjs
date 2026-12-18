@@ -134,6 +134,14 @@ test('finalFormatIssues requires an independent --- before every later section',
   );
 });
 
+test('finalFormatIssues requires a decidable evidence marker in the verification section', () => {
+  const hollow = FULL_FINAL.replace('- `node tools/ci/check.mjs`：exit 0，测试全部通过。', '- 已验证，问题都处理好了。');
+  assert.match(finalFormatIssues(hollow, { requireSections: true })[0], /可判定标记/);
+  assert.deepEqual(finalFormatIssues(FULL_FINAL, { requireSections: true }), []);
+  const pathOnly = FULL_FINAL.replace('- `node tools/ci/check.mjs`：exit 0，测试全部通过。', '- 回读 lib/a.js:42。');
+  assert.deepEqual(finalFormatIssues(pathOnly, { requireSections: true }), []);
+});
+
 test('finalFormatIssues ignores headings inside fenced code blocks', () => {
   const fencedExample = [
     '# 标题', '', '> 横幅', '', '---', '',
