@@ -6,7 +6,7 @@
 
   <p>给 DSH 会话装上一套三段式工作门面：开工复述、进度句、最终答复。</p>
 
-  <p><a href="https://github.com/MVennn/dsh-workflow-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MVennn/dsh-workflow-gate/ci.yml?branch=main" alt="CI"></a> <a href="https://github.com/MVennn/dsh-workflow-gate/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MVennn/dsh-workflow-gate" alt="License"></a> <img src="https://img.shields.io/badge/DSH-%5E0.3.0--rc.2-4f46e5" alt="DSH ^0.3.0-rc.2"> <img src="https://img.shields.io/badge/version-0.3.4-16a34a" alt="version 0.3.4"></p>
+  <p><a href="https://github.com/MVennn/dsh-workflow-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MVennn/dsh-workflow-gate/ci.yml?branch=main" alt="CI"></a> <a href="https://github.com/MVennn/dsh-workflow-gate/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MVennn/dsh-workflow-gate" alt="License"></a> <img src="https://img.shields.io/badge/DSH-%5E0.3.0--rc.2-4f46e5" alt="DSH ^0.3.0-rc.2"> <img src="https://img.shields.io/badge/version-0.3.5-16a34a" alt="version 0.3.5"></p>
 </div>
 
 ## 这是什么
@@ -39,7 +39,7 @@ dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名�
 - 每轮第一个工具调用前先出现两列五项竖排开工表（直接列在 `---` 后、`---` 上下各留空行，表头 `| 项 | 值 |`，五项各占一行，左列项名右列值，表格上方不加「开工表」标题，禁止横排五列）：做完的标志、最大假设、技能、取证、委派。复述后必须发出真实 tool call；正文里的 `run_code` 代码块不会被当成调用，`turn-stopping` 会自动续轮要求重新发起。开工复述也只需轻提醒：`# 标题` 写本轮话题、别把做法/结论搬上来（通常比横幅短），`> 横幅` 写这一轮要办成什么（不是结果；别写成时间/技能名这类流水）。
 - 只读评价档（0 次工具调用、0 写 0 改）免开复述表，只保留进度行与格式门禁。
 - 工具调用之间只有一句不超过 40 字的进度句；本插件内置进度锚（整合自 dsh-turn-anchor 1.0.1）负责触发；若同时装其他进度提醒插件请二选一。
-- 最终答复以 `#` 开头，按模板输出标题、横幅、分隔线与收尾骨架：结论与改动、验证证据、边界/未验证、过程之间各用独立一行 `---` 分隔，发送前还要过格式门禁；本插件在收尾检查可见结构，并要求「验证证据」含可判定标记（命令 / exit code / 测试数 / `路径:行号`），空泛「已验证」会被回注修正（只判形状不判真伪）；不合规时自动回注修正并续轮（同一轮最多 2 次）。各槽位只需轻提醒、不设字数门槛：`# 标题` 写话题、别把结论搬上来（通常比横幅短），`> 横幅` 写最想让人知道的那一句结论（别写成时间/技能名这类流水）；`结论与改动` 写交付物本身，`验证证据` 写本轮真跑过的命令/回读与输出，`过程` 写主线怎么走到的（从简，不复述结论）。「边界/未验证」只写本轮「结论与改动」还没被本轮「验证证据」撑住的点（没验证的点 + 原因 + 会影响什么），全有证据写 `无`；泛泛项目局限、后续建议、可选优化、不敢动/没顺手做的事与 `[待补: …]` 缺口不写。
+- 最终答复以 `#` 开头，按模板输出标题、横幅、分隔线与收尾骨架：结论与改动、验证证据、边界/未验证、过程之间各用独立一行 `---` 分隔，发送前还要过格式门禁；本插件在收尾检查可见结构，并要求「验证证据」含硬可判定标记（命令+参数 / `exit code N` / 测试数 / `路径:行号`），裸「通过/失败/全绿/工具名」与空泛「已验证」会被回注修正（只判形状不判真伪）；不合规时自动回注修正并续轮（同一轮最多 2 次）。各槽位只需轻提醒、不设字数门槛：`# 标题` 写话题、别把结论搬上来（通常比横幅短），`> 横幅` 写最想让人知道的那一句结论（别写成时间/技能名这类流水）；`结论与改动` 写交付物本身，`验证证据` 写本轮真跑过的命令/回读与输出，`过程` 写主线怎么走到的（从简，不复述结论）。「边界/未验证」只写本轮「结论与改动」还没被本轮「验证证据」撑住的点（没验证的点 + 原因 + 会影响什么），全有证据写 `无`；泛泛项目局限、后续建议、可选优化、不敢动/没顺手做的事与 `[待补: …]` 缺口不写。
 - 门面规则不读取本机旧配置、不依赖私有路径或外部脚本。
 - SKILL 正本门编号与 manifest 保持同步由漂移检测守护：改编号忘改 SKILL 章节标题会被测试抓到。
 - G1–G5 编号与语义收敛到 lib/rules-manifest.js 单一来源，提示摘要与每轮规则锚都从它派生，编号只定义一次。

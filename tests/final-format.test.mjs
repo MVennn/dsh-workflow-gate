@@ -142,6 +142,51 @@ test('finalFormatIssues requires a decidable evidence marker in the verification
   assert.deepEqual(finalFormatIssues(pathOnly, { requireSections: true }), []);
 });
 
+test('finalFormatIssues rejects hollow markers that merely mention pass/fail or a bare tool name', () => {
+  const hollowVariants = [
+    '全部通过，没问题。',
+    '测试失败，已修复。',
+    '全绿，没毛病。',
+    '配置生效。node 这个词。',
+    '验证通过。',
+    '完成于 13:30，没问题。',
+    '开始 9:00 结束。',
+    '13:30:00',
+    'node is installed',
+    'make sure everything works',
+    'git and npm both used',
+    'pytest concepts are clear',
+  ];
+  for (const evidence of hollowVariants) {
+    const reply = FULL_FINAL.replace('- `node tools/ci/check.mjs`：exit 0，测试全部通过。', '- ' + evidence);
+    assert.match(finalFormatIssues(reply, { requireSections: true })[0], /可判定标记/, '应拦下空话：' + evidence);
+  }
+});
+
+test('finalFormatIssues accepts hard markers: exit code, count, path:line, command with argument', () => {
+  const hardVariants = [
+    'node tools/ci/check.mjs：exit 0。',
+    'exit code: 0',
+    '回读 lib/a.js:42。',
+    '55 pass / 0 fail',
+    '55 tests, 0 failures',
+    'git commit → exit 0。',
+    'npm run build 成功。',
+    'git status 干净。',
+    'git diff 无输出。',
+    'git log -1 确认。',
+    'npm install 成功。',
+    'pwsh tools/x.ps1 通过。',
+    'make test 全过。',
+    'python -m pytest 通过。',
+    'dotnet build 成功。',
+  ];
+  for (const evidence of hardVariants) {
+    const reply = FULL_FINAL.replace('- `node tools/ci/check.mjs`：exit 0，测试全部通过。', '- ' + evidence);
+    assert.deepEqual(finalFormatIssues(reply, { requireSections: true }), [], '应放行硬证据：' + evidence);
+  }
+});
+
 test('finalFormatIssues ignores headings inside fenced code blocks', () => {
   const fencedExample = [
     '# 标题', '', '> 横幅', '', '---', '',

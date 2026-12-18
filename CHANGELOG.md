@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.5] - 2026-12-18
+
+### Fixed
+
+- 收紧可判定证据门禁正则（2026-12-18 本轮实测反证）：0.3.4 初版把裸「通过/失败/全绿」「node 这个词」「裸 pass/fail」也当可判定标记，空话可过门禁（独立审计与本轮探针双向确认）。改为只认带数字的 exit code、命令+参数、`N pass/tests/N/M` 测试数、`路径:行号`；空话一律回注。落点 lib/anchor-text.js，tests/final-format.test.mjs 增 2 条断言（空话全拦 / 硬证据全放行），边界探针 23/23 通过（含时间戳/英文散文空话拦截）。`node tools/ci/check.mjs` exit 0（57/57）。同步 README/DETAIL/版本号。
 ## [0.3.4] - 2026-12-18
 
 ### Changed

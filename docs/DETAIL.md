@@ -15,7 +15,7 @@
 | 门面可见（G2） | SKILL + 提示摘要 | 开工复述（标题、横幅、`---` 上下各留空行后直接列两列五项竖排表：左列项名、右列值，无「开工表」标题行，禁止横排五列）、进度句、最终答复骨架（相邻二级区块用独立一行 `---` 分隔，收尾拦截不合规） |
 | 取证（G3） | SKILL | A 免搜 / B 轻搜 / C 全搜；事实卡与免搜留痕 |
 | 委派（G4） | SKILL + 提示摘要 | 由 AI 按收益判断，不设默认或数量阈值；有真正独立可验收的分片、可并行的成批只读取证，或独立审查/多视角/跨轮调研确有价值时再派；小任务、强依赖不可拆、写域重叠或自己做更快可直做；仍保留委派格、一事一主、分工表与任务书、失败打回原 owner；委派格须当场写 派/不派（禁待定或先看主线再考虑，开工表格式门禁含语义校验）；同轮前 30 步每 3 步、之后每 15 步投委派复查锚（后段短版），有新分片当步派、不重发开工复述 |
-| 验证（G5） | SKILL + 提示摘要 + 收尾门禁 | 测试/检查 exit code、回读、失败项恢复、收尾格式校验；收尾校验「验证证据」含可判定标记（命令/exit code/测试数/路径:行号），空泛「已验证」回注（只判形状不判真伪） |
+| 验证（G5） | SKILL + 提示摘要 + 收尾门禁 | 测试/检查 exit code、回读、失败项恢复、收尾格式校验；收尾校验「验证证据」含硬可判定标记（命令+参数/exit code N/测试数 N/路径:行号），裸「通过/失败/全绿/工具名」不算，空泛「已验证」回注（只判形状不判真伪） |
 | 完成语义闭环 | SKILL + 提示摘要 + 规则锚 | 写最终答复前把「做完的标志」与用户本轮原话逐条比对验证证据，缺口补做或标 [待补]，不把未验证写成已完成；压缩后按记忆指针复核（grep 确认所指文件/行号），证据不足的指针不写进结论 |
 | 自决与提问 | 宿主 USER.md + 用户技能正本 | 判断权与口令由宿主 USER.md 与用户技能正本承载，插件不重复声明个人授权（2026-12-17 剥离）；占位符继续、提问卡与 pending 只用于四类例外；四类请示中的「不可逆」由插件给出判据：无备份且无法一句话恢复才算破坏，有备份/可重建/本轮产物/缓存临时清理不请示（2026-12-18 新增） |
 | todo 完成即确认 | SKILL + 提示摘要 + 锚点 + preset | 每完成一项立刻 todo_write 标 completed 并推进下一项；禁止攒到收尾；tool-todo 开 reminder（intervalSteps: 4）兜底 |
@@ -84,7 +84,7 @@
 - 实测预算（2026-12-17）：guidanceStd 1563、guidancePtc 1838、anchorStd 1163、anchorPtc 1417、anchorPrev 1202、skillRaw 5586、skillBody 5501；`delegationRecheck` 178 未变，新增 `delegationRecheckBrief` 136；步点表断言含第 171 步不投。
 - 验证（2026-12-17）：`node tools/ci/check.mjs` exit 0，tests 50 / pass 50 / fail 0，facade、links、docs index、assets、syntax 全过；定向 `node --test tests/anchor-text.test.mjs tests/turn-anchor-guard.test.mjs tests/prompt-budget.test.mjs` 亦 exit 0。
 
-- 可判定证据门禁（2026-12-18）：`finalFormatIssues(requireSections:true)` 在校验 G5 五区块与独立 `---` 后，再扫「验证证据」区块是否含可机读标记（命令关键字 node/npm/pnpm/pwsh/git/python 等 / `exit code: N` / pass/fail/通过/失败 / `路径:行号`）。空泛「已验证」回注 `验证证据缺少可判定标记（命令 / exit code / 测试数 或 路径:行号）`，沿用每轮最多 2 次修正；只判证据形状不判真伪——宿主 `session/event` 只有 `tool/call` 无工具输出流，故为纯文本自洽门禁，真实对账仍靠 SKILL §5「交付前对账」。落点 `lib/anchor-text.js`，测试 `tests/final-format.test.mjs`。
+- 可判定证据门禁（2026-12-18 收紧）：`finalFormatIssues(requireSections:true)` 在校验 G5 五区块与独立 `---` 后，再扫「验证证据」区块是否含硬可判定标记：① `exit code N`（带数字）；② 命令+参数（`node tools/x.mjs`、`git commit`、`npm run build` 等，裸工具名不算）；③ 测试数（`N pass`、`N tests`、`N/M`）；④ `路径:行号`。0.3.4 初版把裸「通过/失败/全绿」与「node 这个词」也当标记，空话可蒙混；收紧后这些空话一律回注 `验证证据缺少可判定标记（命令 / exit code / 测试数 或 路径:行号）`，沿用每轮最多 2 次修正；只判证据形状不判真伪——宿主 `session/event` 只有 `tool/call` 无工具输出流，故为纯文本自洽门禁，真实对账仍靠 SKILL §5「交付前对账」。落点 `lib/anchor-text.js`，测试 `tests/final-format.test.mjs`（含空话拦截/硬证据放行/CRLF 边界）。
 - 实测预算（2026-12-18，三项优化后）：guidanceStd/Ptc 1549/1824、anchorStd/Ptc/上轮 1148/1402/1187、SKILL raw/body 5627/5542、复查锚 166/130（完整/短版），全部在既有上限内、无上调；净瘦身腾出的空间承载最大假设复核句。
 
 ## 用户判断权与口令授权（2026-12-16 建立，2026-12-17 剥离个人声明）
