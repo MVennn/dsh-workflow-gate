@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { anchorText, PTC_ADAPTATION_RULE } from '../lib/anchor-text.js';
-import { apply, DEEP_PTC_PRIMARY_TEXT, WORKFLOW_GUIDANCE, workflowAuthorityFor, workflowGuidanceFor } from '../lib/index.js';
+import { apply, DEEP_PTC_PRIMARY_TEXT, WORKFLOW_GUIDANCE, hasNativeProgressReminder, workflowAuthorityFor, workflowGuidanceFor } from '../lib/index.js';
 import { buildWorkflowGateConfig, deepPtcAdaptationEnabled, isDeepPtcSession } from '../lib/ptc.js';
 
 const LEAKED_OPENING = [
@@ -30,14 +30,18 @@ function messageText(message) {
   return (message?.content || []).filter(block => block.type === 'text').map(block => block.text).join('\n');
 }
 
-function makeHarness(enabled = true) {
+function makeHarness(enabled = true, nativeProgress = false) {
   let flag = enabled;
   const handlers = new Map();
   const effects = [];
   const skills = new Map();
   const sections = new Map();
   const ctx = {
-    get(name) { return name === 'agentPresets' ? { presetForSession: session => session?.preset } : undefined; },
+    get(name) {
+      if (name === 'agentPresets') return { presetForSession: session => session?.preset };
+      if (name === 'systemPrompt') return nativeProgress ? { getSectionOrder: n => n === 'behavior:progress-updates' ? 100 : undefined, admission: { stateOf: () => ({ sections: [{ name: 'behavior:progress-updates' }] }) } } : undefined;
+      return undefined;
+    },
     on(type, handler) {
       if (!handlers.has(type)) handlers.set(type, []);
       handlers.get(type).push(handler);
@@ -78,6 +82,9 @@ test('PTC detector and option reader are defensive', () => {
   assert.equal(isDeepPtcSession({ get() { throw new Error('service missing'); } }, { header: { agentPreset: 'deep-ptc' } }), true);
   assert.equal(isDeepPtcSession({}, null), false);
   assert.equal(isDeepPtcSession(undefined, { header: {} }), false);
+  assert.equal(hasNativeProgressReminder({ get: () => ({ getSectionOrder: n => n === 'behavior:progress-updates' ? 100 : undefined, admission: { stateOf: () => ({ sections: [{ name: 'behavior:progress-updates' }] }) } }) }), true);
+  assert.equal(hasNativeProgressReminder({ get: () => ({ getSectionOrder: n => n === 'behavior:progress-updates' ? 100 : undefined, admission: { stateOf: () => ({ sections: [] }) } }) }), false);
+  assert.equal(hasNativeProgressReminder({ get: () => { throw new Error('missing'); } }), false);
   assert.equal(deepPtcAdaptationEnabled(undefined), true);
   assert.equal(deepPtcAdaptationEnabled({ deepPtcAdaptation: true }), true);
   assert.equal(deepPtcAdaptationEnabled({ deepPtcAdaptation: { get: () => false } }), false);
@@ -96,7 +103,7 @@ test('config schema declares a default-on volatile switch when schemastery is pr
 test('PTC guidance and anchors explain run_code wrapping only for deep-ptc sessions', () => {
   const deep = workflowGuidanceFor({ deepPtc: true });
   assert.ok(deep.includes(PTC_ADAPTATION_RULE));
-  assert.match(deep, /原生进度提醒接管进度锚/);
+  assert.match(deep, /按宿主 progress-updates 探测/);
   assert.match(deep, /是否委派由 AI 按收益判断/);
   assert.match(deep, /派：<首个子任务>/);
   assert.doesNotMatch(deep, /本插件已内置进度锚/);
@@ -108,7 +115,7 @@ test('PTC guidance and anchors explain run_code wrapping only for deep-ptc sessi
   assert.ok(!anchorText(1, '').includes(PTC_ADAPTATION_RULE));
   assert.match(PTC_ADAPTATION_RULE, /await tools\.todo_write/);
   assert.match(PTC_ADAPTATION_RULE, /tools\.skill/);
-  assert.match(PTC_ADAPTATION_RULE, /不再追加进度锚/);
+  assert.match(PTC_ADAPTATION_RULE, /不追加进度锚/);
 });
 
 test('host switch controls the runtime skill and PTC hook behavior live', async () => {
@@ -129,7 +136,7 @@ test('host switch controls the runtime skill and PTC hook behavior live', async 
   assert.ok(messageText(p1.messages.at(-1)).includes(PTC_ADAPTATION_RULE));
   const pBase = [...p1.messages, { role: 'assistant', content: [{ type: 'text', text: '已取得事实。' }] }];
   const p2 = await harness.pre({ session: ptc }, 2, pBase);
-  assert.equal(p2.messages.length, pBase.length, 'PTC native reminder takes over; no workflow progress anchor');
+  assert.equal(p2.messages.at(-1).source.kind, 'plugin:workflow-gate:progress', 'without native progress-updates, PTC falls back to built-in progress anchor');
   const n1 = await harness.pre({ session: normal }, 1, [{ role: 'user', content: '执行任务' }]);
   assert.ok(!messageText(n1.messages.at(-1)).includes(PTC_ADAPTATION_RULE));
   const nBase = [...n1.messages, { role: 'assistant', content: [{ type: 'text', text: '已取得事实。' }] }];
@@ -146,6 +153,17 @@ test('host switch controls the runtime skill and PTC hook behavior live', async 
   assert.equal(o2.messages.at(-1).source.kind, 'plugin:workflow-gate:progress');
   harness.set(true);
   assert.equal(harness.skill()?.name, 'workflow-gate');
+  harness.dispose();
+});
+
+test('0.4 native progress-updates takes over the PTC progress anchor when detected', async () => {
+  const harness = makeHarness(true, true);
+  const ptc = { id: 'p-native', preset: 'deep-ptc' };
+  assert.match(harness.sectionText(ptc), /已探测到原生 behavior:progress-updates/);
+  const p1 = await harness.pre({ session: ptc }, 1, [{ role: 'user', content: '执行任务' }]);
+  const pBase = [...p1.messages, { role: 'assistant', content: [{ type: 'text', text: '已取得事实。' }] }];
+  const p2 = await harness.pre({ session: ptc }, 2, pBase);
+  assert.equal(p2.messages.length, pBase.length, 'native progress-updates takes over; no duplicate plugin anchor');
   harness.dispose();
 });
 
@@ -210,6 +228,8 @@ test('host leaves user authority to USER.md and anchors defer without restating 
   assert.equal(harness.sectionOrder('plugin:workflow-gate-authority'), 10250);
   assert.ok(harness.sectionText({ preset: 'standard' }).includes('本插件不重复声明'));
   assert.ok(anchorText(1, '').includes('本插件不重复声明'), 'per-turn anchor defers to USER.md without restating授权');
+  assert.equal(isDeepPtcSession({ get: () => undefined }, { preset: 'deep-ptc:fast' }), true, '0.4 prefixed deep-ptc persona is recognized');
+  assert.equal(isDeepPtcSession({ get: () => undefined }, { preset: 'standard' }), false);
   harness.dispose();
 });
 
