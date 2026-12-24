@@ -1,12 +1,12 @@
 {
   "name": "dsh-workflow-gate",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "description": "三段式工作流门面（DSH agent preset）：开工复述、进度句、最终答复，含技能、取证、委派与验证门。",
   "type": "module",
   "license": "MIT",
   "private": true,
   "engines": {
-    "dsh": "^0.3.0-rc.2"
+    "dsh": ">=0.3.0-rc.2 <0.5.0-0"
   },
   "dsh": {
     "bundle": {

@@ -20,7 +20,7 @@ DSH 插件仓：三段式工作流门面（agent preset：开工复述、进度�
 ## 改前必读
 
 - 规则正本只在 `skills/workflow-gate/SKILL.md`；README、docs 与 `lib/index.js` 提示摘要只留摘要与指向，避免多处漂移。
-- README.md 是唯一中文门面，固定 11 节、80–110 行；不要新增 README.zh.md。
+- README.md 是唯一中文门面，固定 10 节、80–110 行；不要新增 README.zh.md。
 - `skills/*/SKILL.md` 的 frontmatter `name` 必须与目录同名。
 - 检查脚本会扫全仓 Markdown：不要写本机绝对路径。
 - 改规则同步 README / docs / CHANGELOG；新增 `docs/` 文档必须登记到 `docs/README.md`。

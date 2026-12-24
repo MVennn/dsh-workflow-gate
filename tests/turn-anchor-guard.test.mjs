@@ -440,13 +440,13 @@ const TOOL_RESULT = { role: 'tool', content: [{ type: 'text', text: 'ok' }] };
 const kindsOf = (decision) => decision.messages.filter((m) => m.source && m.source.kind && m.source.kind.includes('workflow-gate')).map((m) => m.source.kind);
 
 test('delegation recheck anchor fires on the decayed schedule in Deep PTC, dedupes a step, and is not a progress anchor', async () => {
-  const handlers = installWithOptions({ ptcAdaptationEnabled: () => true, isDeepPtcSession: (session) => session.preset === 'deep-ptc' });
+  const handlers = installWithOptions({ ptcAdaptationEnabled: () => true, isDeepPtcSession: (session) => session.preset === 'deep-ptc', hasNativeProgress: () => true });
   const session = { id: 'recheck-ptc', preset: 'deep-ptc' };
   const agent = { session, steer() {}, followup() {} };
   const preStep = handlers.get('agent/pre-step')[0];
   const at = (step, messages = [ORIGINAL_USER]) => preStep({ agent, messages, step, turn: 2 }, async () => ({ messages: [...messages] }));
 
-  assert.deepEqual(kindsOf(await at(2)), [], 'step 2 keeps the native-progress handoff (no plugin anchor)');
+  assert.deepEqual(kindsOf(await at(2)), [], 'step 2 keeps the native-progress handoff when 0.4 progress-updates is present');
   const due3 = await at(3);
   assert.deepEqual(kindsOf(due3), ['plugin:workflow-gate:delegation-recheck']);
   const text = steerText(due3.messages.at(-1));

@@ -53,7 +53,7 @@ export function checkFacade() {
   const pkg = JSON.parse(read("package.json"));
   const pkgChecks = [
     ["name", pkg.name === "dsh-workflow-gate"],
-    ["engines.dsh", pkg.engines && pkg.engines.dsh === "^0.3.0-rc.2"],
+    ["engines.dsh", pkg.engines && pkg.engines.dsh === ">=0.3.0-rc.2 <0.5.0-0"],
     ["dsh.bundle.patch", pkg.dsh && pkg.dsh.bundle && pkg.dsh.bundle.patch === "./cordis.patch.yml"],
     ["exports", pkg.exports && pkg.exports["."] === "./lib/index.js"],
     ["exports.client", pkg.exports && pkg.exports["./client"] === "./client.js"],

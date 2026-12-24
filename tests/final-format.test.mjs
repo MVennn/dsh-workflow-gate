@@ -83,21 +83,30 @@ test('finalFormatIssues requires G5 sections in order for tool turns', () => {
 
   const outOfOrder = [
     '# 标题', '', '> 横幅', '', '---', '',
-    '## 结论', '无',
-    '## 验证证据', 'exit 0',
-    '## 改动', 'lib/a.js:1',
-    '## 边界/未验证', '无',
+    '## 结论与改动', '无', '',
+    '---', '',
+    '## 边界/未验证', '无', '',
+    '---', '',
+    '## 验证证据', 'exit 0', '',
+    '---', '',
     '## 过程', '无',
   ].join('\n');
   assert.match(finalFormatIssues(outOfOrder, { requireSections: true })[0], /收尾骨架缺少或错序/);
 
-  const onlyUnverified = [
+  const splitSections = [
     '# 标题', '', '> 横幅', '', '---', '',
-    '## 结论', '无',
-    '## 改动', '无',
-    '## 边界/未验证', '未验证',
+    '## 结论', '无', '',
+    '---', '',
+    '## 改动', 'lib/a.js:1', '',
+    '---', '',
+    '## 验证证据', 'exit 0', '',
+    '---', '',
+    '## 边界/未验证', '无', '',
+    '---', '',
     '## 过程', '无',
   ].join('\n');
+  assert.match(finalFormatIssues(splitSections, { requireSections: true })[0], /收尾骨架缺少或错序：结论与改动/);
+  const onlyUnverified = FULL_FINAL.replace('## 验证证据', '## 备注');
   assert.match(finalFormatIssues(onlyUnverified, { requireSections: true })[0], /验证证据/);
 });
 
@@ -115,23 +124,7 @@ test('finalFormatIssues requires an independent --- before every later section',
   const noBlankAfterDivider = FULL_FINAL.replace('\n\n---\n\n## 验证证据', '\n\n---\n## 验证证据');
   assert.deepEqual(finalFormatIssues(noBlankAfterDivider, { requireSections: true }), ['区块「验证证据」前须用独立 "---" 分隔']);
 
-  const split = [
-    '# 标题', '', '> 横幅', '', '---', '',
-    '## 结论', '无', '',
-    '---', '',
-    '## 改动', 'lib/a.js:1', '',
-    '---', '',
-    '## 验证证据', 'exit 0', '',
-    '---', '',
-    '## 边界/未验证', '无', '',
-    '---', '',
-    '## 过程', '无',
-  ].join('\n');
-  assert.deepEqual(finalFormatIssues(split, { requireSections: true }), []);
-  assert.deepEqual(
-    finalFormatIssues(split.replace('\n---\n\n## 改动', '\n## 改动'), { requireSections: true }),
-    ['区块「改动」前须用独立 "---" 分隔'],
-  );
+  assert.deepEqual(finalFormatIssues(FULL_FINAL, { requireSections: true }), []);
 });
 
 test('finalFormatIssues requires a decidable evidence marker in the verification section', () => {
@@ -289,7 +282,7 @@ test('tool turns require the full G5 skeleton, and valid full replies pass', () 
   event(session, assistant(LIGHT_FINAL));
   stopping(agent, 8);
   assert.equal(steers.length, 1);
-  assert.match(steers[0].content[0].text, /收尾骨架缺少或错序：改动/);
+  assert.match(steers[0].content[0].text, /收尾骨架缺少或错序：结论与改动/);
   assert.match(steers[0].content[0].text, /## 验证证据/);
 
   event(session, assistant(FULL_FINAL));
