@@ -1,0 +1,115 @@
+name: release-market-sync
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing stable Release tag to package and sync (for example v0.3.8)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-market-sync
+  cancel-in-progress: false
+
+env:
+  RELEASE_ASSET: dsh-workflow-gate.tgz
+  MARKET_FORK: MVennn/awesome-dsh-plugin
+  MARKET_UPSTREAM: awesome-dsh-plugin/awesome-dsh-plugin
+  MARKET_BRANCH: automation/dsh-workflow-gate-tarball
+  MARKET_FILE: data/plugins/MVennn__dsh-workflow-gate.yml
+
+jobs:
+  publish-release-asset:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - name: Checkout automation tooling
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Checkout tagged release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          path: release-src
+      - name: Use Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify stable Release and build fixed-name asset
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          node tools/release/market-sync.mjs verify-release --tag "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY"
+          node tools/release/market-sync.mjs build --root release-src --tag "$RELEASE_TAG" --out-dir dist
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+      - name: Upload stable release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" "dist/$RELEASE_ASSET" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq "$RELEASE_ASSET"
+
+  market-pr:
+    needs: publish-release-asset
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout automation tooling
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Detect market sync credential
+        id: credential
+        env:
+          MARKET_SYNC_TOKEN: ${{ secrets.MARKET_SYNC_TOKEN }}
+        run: |
+          if [ -n "$MARKET_SYNC_TOKEN" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Market sync skipped::MARKET_SYNC_TOKEN is not configured. The Release asset was uploaded; the catalog PR must be opened manually (see docs/RELEASE-AUTOMATION.md)."
+          fi
+      - name: Update catalog fork and open or refresh PR
+        if: ${{ steps.credential.outputs.available == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.MARKET_SYNC_TOKEN }}
+          RELEASE_TAG: ${{ needs.publish-release-asset.outputs.tag }}
+        run: |
+          set -euo pipefail
+          catalog="$RUNNER_TEMP/market-catalog"
+          gh auth setup-git
+          git clone --depth=1 "https://github.com/${MARKET_FORK}.git" "$catalog"
+          git -C "$catalog" remote add upstream "https://github.com/${MARKET_UPSTREAM}.git"
+          git -C "$catalog" fetch --depth=1 upstream main
+          git -C "$catalog" switch -C "$MARKET_BRANCH" FETCH_HEAD
+          node tools/release/market-sync.mjs catalog --file "$catalog/$MARKET_FILE" --repo "$GITHUB_REPOSITORY"
+          if git -C "$catalog" diff --quiet -- "$MARKET_FILE"; then
+            echo "Market catalog already points at the stable tarball; no PR needed for $RELEASE_TAG."
+            exit 0
+          fi
+          git -C "$catalog" add "$MARKET_FILE"
+          git -C "$catalog" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Update dsh-workflow-gate release tarball"
+          git -C "$catalog" push --force origin "HEAD:refs/heads/$MARKET_BRANCH"
+          pr_number="$(gh pr list --repo "$MARKET_UPSTREAM" --head "MVennn:$MARKET_BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -z "$pr_number" ]; then
+            gh pr create --repo "$MARKET_UPSTREAM" --base main --head "MVennn:$MARKET_BRANCH" --title "Add release tarball for dsh-workflow-gate" --body "Add the version-independent GitHub Release tarball for dsh-workflow-gate so the marketplace can install and automatically update stable releases. The plugin's release workflow uploads dsh-workflow-gate.tgz to every stable Release. Release: $RELEASE_TAG"
+          else
+            echo "Updated existing PR #$pr_number"
+          fi

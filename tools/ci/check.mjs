@@ -13,7 +13,8 @@ const REQUIRED_FILES = [
   "package.json", "cordis.patch.yml", "lib/index.js", "skills/workflow-gate/SKILL.md",
   "README.md", "LICENSE", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "NOTICE.md",
   "docs/README.md", "docs/DETAIL.md", "assets/icon.svg", "assets/icon.png", "assets/icon.ico",
-  "assets/logo.png", "assets/social-preview.png", ".github/workflows/ci.yml",
+  "assets/logo.png", "assets/social-preview.png", ".github/workflows/ci.yml", ".github/workflows/release-market-sync.yml",
+  "tools/release/market-sync.mjs", "docs/RELEASE-AUTOMATION.md",
   ".github/ISSUE_TEMPLATE/bug_report.yml", ".github/ISSUE_TEMPLATE/feature_request.yml",
   ".github/ISSUE_TEMPLATE/config.yml", "tools/ci/check.mjs", ...TEST_FILES, "lib/turn-anchor.js", "lib/anchor-text.js", "lib/ptc.js", "lib/rules-manifest.js", "client.js", "locale/en.json", "locale/zh.json"
 ];

@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Release 自动同步插件市场（2026-12-26）：新增 `.github/workflows/release-market-sync.yml` 与 `tools/release/market-sync.mjs`；正式 Release 会校验标签与包清单、生成固定名称 `dsh-workflow-gate.tgz` 并上传，配置 `MARKET_SYNC_TOKEN` 后自动更新 `awesome-dsh-plugin` 目录条目 fork 并创建或刷新 PR。目录条目只需增加一行 `tarball`，后续 Release 沿用 latest 资产即可自动更新。
+
 ## [0.3.8] - 2026-12-26
 
 - 会话级门禁统计与本地日志（2026-12-26）：`lib/turn-anchor.js` 新增导出 `workflowGateStats(sessionId)`，并由 `lib/index.js:9` 再导出到包根入口（`package.json` 的 `exports["."]` 指向 `./lib/index.js`，可 `import { workflowGateStats } from 'dsh-workflow-gate'`；package exports 不暴露源码子路径，仓内仍可相对导入），返回冻结副本；counters 为 `turnCount`（已分配的新轮锚数）、`openingAuditCount` / `openingIssueCount`（问题开工复述审计次数 / issues 条数合计）、`openingRepairCount` / `finalRepairCount`（分别通过每轮预算并发起开工 / 最终格式修正回注的次数；超预算不计，不保证宿主投递结果）。累计按 session key 保存于宿主进程内存（`sessionStats` 最多 200 键，FIFO 淘汰），`turn/end` 只清本轮去重与修正预算、不清累计；每次 `turn/end` 改用 `ctx.logger.info`（无 `ctx.logger.info` 时回退 `ctx.get('logger')`）记录 `[workflow-gate] stats` + 计数 JSON，无外传。
