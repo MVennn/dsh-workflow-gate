@@ -34,6 +34,8 @@ SKILL 字面逐字契约（2026-12-25）：`lib/anchor-text.js` 的 `OPENING_TAB
 
 预算与 persona 前缀单一源（2026-12-25）：`lib/anchor-text.js` 的 `PROMPT_BUDGETS` 是 17 个注入面字符上限的唯一定义，`tests/prompt-budget.test.mjs` 直接消费并断言键集与 measured 对齐；`PERSONA_PREFIX` 由 `PERSONA_PREFIX_HEAD` + `COMPACT_RULES` 派生，`cordis.patch.yml` persona prefix 与 `tools/ci/check.mjs` 逐字对账；`FULL_FINAL_SKELETON` 与 `finalFormatIssues` 顺序报错由 `FINAL_SECTION_TITLES` / `FINAL_SKELETON_LITERAL` 派生。注入文案逐字不变，仅消除手抄副本与漏同步风险。
 
+规则锚 G5 骨架单一源（2026-12-25）：`lib/anchor-text.js` 的 `FULL_FINAL_SKELETON_HEAD` 由 `FINAL_SECTION_TITLES` 派生，`anchorText` G5 行直接消费（逐行注记置于骨架末尾）；`finalFormatIssues` 的四段标题-正则配对同为 `FINAL_SECTION_TITLES.map` 派生。`tests/skill-compact-contract.test.mjs` 与 `tools/ci/check.mjs` 新增骨架源与消费断言，防止改标题时漏改规则锚。
+
 ## Deep PTC 适配与设置开关
 
 - workflow-gate 的宿主行在顶层全局注册，选择 `deep-ptc` 会话仍会收到提示摘要、每轮规则锚与 `turn-stopping`；它自带的 preset 是独立的「三段式工作流门面」，不等于 Deep PTC。

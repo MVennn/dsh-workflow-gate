@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { anchorText, OPENING_TABLE_LITERAL, COMPACT_RULES, FINAL_SECTION_TITLES, FINAL_SKELETON_LITERAL, finalFormatIssues } from '../lib/anchor-text.js';
+import { anchorText, OPENING_TABLE_LITERAL, COMPACT_RULES, FINAL_SECTION_TITLES, FINAL_SKELETON_LITERAL, FULL_FINAL_SKELETON_HEAD, finalFormatIssues } from '../lib/anchor-text.js';
 import { GATES, tagged } from '../lib/rules-manifest.js';
 import { WORKFLOW_GUIDANCE, COMPACT_HEADER } from '../lib/index.js';
 
@@ -31,8 +31,10 @@ test('G5 final skeleton order is single-sourced across SKILL, compact summary an
   const anchor = anchorText(1, '');
   const anchorLine = anchor.split(/\r?\n/).find((l) => l.startsWith(tagged(GATES.FINALIZE) + ' 收尾：'));
   assert.ok(anchorLine, 'rule anchor G5 line missing');
+  assert.ok(anchorLine.includes(FULL_FINAL_SKELETON_HEAD), 'rule anchor G5 skeleton must be generated from FULL_FINAL_SKELETON_HEAD');
   const anchorSkeleton = [...anchorLine.matchAll(/## ([^`（；→]+)/g)].map((m) => m[1].trim());
   assert.deepEqual(anchorSkeleton, FINAL_SECTION_TITLES, 'rule anchor drifted from FINAL_SECTION_TITLES');
+  assert.equal(FULL_FINAL_SKELETON_HEAD, '骨架 # 标题 → > 横幅 → --- → ## ' + FINAL_SECTION_TITLES.join(' → 独立 --- → ## '), 'FULL_FINAL_SKELETON_HEAD drifted from FINAL_SECTION_TITLES');
   const issues = finalFormatIssues('# 话题\n\n> 横幅\n\n---\n\n## 结论与改动\nx\n\n---\n\n## 验证证据\nx', { requireSections: true });
   assert.ok(issues.some((msg) => msg.includes('顺序：' + FINAL_SKELETON_LITERAL)), 'format gate order drifted from FINAL_SECTION_TITLES');
 });

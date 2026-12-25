@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { COMPACT_RULES, PERSONA_PREFIX } from "../../lib/anchor-text.js";
+import { COMPACT_RULES, PERSONA_PREFIX, FULL_FINAL_SKELETON_HEAD, FINAL_SECTION_TITLES } from "../../lib/anchor-text.js";
 import { COMPACT_HEADER } from "../../lib/index.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -88,6 +88,8 @@ export function checkFacade() {
     if (personals.join("\n") !== expectedPersona) fail("cordis.patch.yml persona prefix must be generated from lib/anchor-text.js COMPACT_RULES");
   }
   if (!COMPACT_HEADER.includes(COMPACT_RULES)) fail("lib/index.js COMPACT_HEADER must share lib/anchor-text.js COMPACT_RULES");
+  if (FULL_FINAL_SKELETON_HEAD !== "骨架 # 标题 → > 横幅 → --- → ## " + FINAL_SECTION_TITLES.join(" → 独立 --- → ## ")) fail("lib/anchor-text.js FULL_FINAL_SKELETON_HEAD must derive from FINAL_SECTION_TITLES");
+  if (!read("lib/anchor-text.js").includes("FULL_FINAL_SKELETON_HEAD +")) fail("lib/anchor-text.js rule anchor G5 skeleton must consume FULL_FINAL_SKELETON_HEAD");
   if (!/^---[\s\S]*?name:\s*workflow-gate/m.test(read("skills/workflow-gate/SKILL.md"))) fail("skill frontmatter name must be workflow-gate");
   if (exists("README.zh.md")) fail("README.zh.md must stay removed; README.md is the single Chinese storefront");
 
