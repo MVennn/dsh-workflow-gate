@@ -1,5 +1,7 @@
 # Changelog
 
+- 注入文案精简（2026-12-26）：低风险压缩 SKILL 正本（重复门禁说明与冗余句）、planMode 英文冗余、GUIDANCE 与规则锚重复词（规则语义与模板不变）。实测：skillRaw 5893→5580 / skillBody 5808→5495（-313）、planMode 1721→1444（-277）、guidanceStd 1607→1561 / guidancePtc 1874→1828（-46）、anchorStd 1329→1295 / anchorPtc 1597→1563 / anchorPrev 1368→1334（-34），其余面不变；`PROMPT_BUDGETS` 将上述 8 个面上限同步下调到实测值，CI 仍 67/67。
+
 - 维护性优化：清空交接积压候选（2026-12-26）：`lib/format-guards.js` 抽出开工/收尾格式纯逻辑与一次性模板回注，`lib/turn-anchor.js` 仅薄包装导出；`OPENING_FIELDS` 由 `OPENING_TABLE_LITERAL` 派生并补 G2/G4/G5 逐字契约断言（含 `finalRepairText`、`WORKFLOW_GUIDANCE`、`PERSONA_PREFIX` 与复查步点）；修复 `tests/prompt-budget.test.mjs` 的 `planMode` 截断口径并新增 `authorityPtc` 预算与「不可逆」判据对齐门禁；预算核算确认 G2/G4/G5 长段正文运行时化不可行，两份交接候选清单标为历史已清空。
 
 - 维护性优化：规则锚 G5 骨架单一来源（2026-12-25）：`lib/anchor-text.js` 新增 `FULL_FINAL_SKELETON_HEAD`（由 `FINAL_SECTION_TITLES` 派生），`anchorText` 的 G5 行直接消费，并将 `finalFormatIssues` 四段标题-正则配对改为由 `FINAL_SECTION_TITLES.map` 派生；`tests/skill-compact-contract.test.mjs` 与 `tools/ci/check.mjs` 新增骨架源与消费断言。注入文案仅把「结论与改动」后的逐行注记移到骨架末尾（首段逐行 路径:行号 + exit code），顺序与语义不变，预算更省（anchorStd -2、anchorPtc -2）。

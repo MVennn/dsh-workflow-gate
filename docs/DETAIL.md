@@ -32,11 +32,13 @@ SKILL 字面逐字契约（2026-12-25）：`lib/anchor-text.js` 的 `OPENING_TAB
 
 四副本一致性安全网：tests/anchor-text.test.mjs 的 RULES_INVARIANTS 是机器可读的规则要点清单（每条要点 = id + 四个注入面 skill/anchor/guidance/persona 各自的可命中 needle；persona 预算极小，其不负责的要点记为 null 跳过）。一个测试遍历清单，断言每条要点在每个被约束的面上都能命中，并双向断言 persona 与每个面都被至少一条规则覆盖。改规则时改清单 + 各面文案，测试兜底防「正本改了锚没改」漂移。注意区分：本轮已完成的「阶段二单一源」只统一编号语义、「阶段三漂移检测」校验 SKILL 编号；但「全文案运行时生成/构建期漂移检测」（把四面的完整措辞也做成单一源自动派生）因四面格式/宿主各异、字符余量 <40 暂不做。当前靠清单安全网 + 字符预算测试（prompt-budget.test.mjs）双重防漂移。
 
-预算与 persona 前缀单一源（2026-12-25）：`lib/anchor-text.js` 的 `PROMPT_BUDGETS` 是 17 个注入面字符上限的唯一定义，`tests/prompt-budget.test.mjs` 直接消费并断言键集与 measured 对齐；`PERSONA_PREFIX` 由 `PERSONA_PREFIX_HEAD` + `COMPACT_RULES` 派生，`cordis.patch.yml` persona prefix 与 `tools/ci/check.mjs` 逐字对账；`FULL_FINAL_SKELETON` 与 `finalFormatIssues` 顺序报错由 `FINAL_SECTION_TITLES` / `FINAL_SKELETON_LITERAL` 派生。注入文案逐字不变，仅消除手抄副本与漏同步风险。
+预算与 persona 前缀单一源（2026-12-25）：`lib/anchor-text.js` 的 `PROMPT_BUDGETS` 是 18 个注入面字符上限的唯一定义，`tests/prompt-budget.test.mjs` 直接消费并断言键集与 measured 对齐；`PERSONA_PREFIX` 由 `PERSONA_PREFIX_HEAD` + `COMPACT_RULES` 派生，`cordis.patch.yml` persona prefix 与 `tools/ci/check.mjs` 逐字对账；`FULL_FINAL_SKELETON` 与 `finalFormatIssues` 顺序报错由 `FINAL_SECTION_TITLES` / `FINAL_SKELETON_LITERAL` 派生。注入文案逐字不变，仅消除手抄副本与漏同步风险。
 
 格式守卫与候选清空（2026-12-26）：`lib/format-guards.js` 是开工/收尾格式纯逻辑与一次性模板回注的单一实现，`OPENING_FIELDS` 从 `OPENING_TABLE_LITERAL` 派生，`FULL/LIGHT_FINAL_SKELETON` 从 `FINAL_SECTION_TITLES` 派生，`lib/turn-anchor.js` 仅保留薄包装导出与宿主状态机；`tests/skill-compact-contract.test.mjs` 补齐 G2/G4/G5 多面逐字契约，`tests/prompt-budget.test.mjs` 修正 `planMode` 截断并纳入 `authorityPtc`（`PROMPT_BUDGETS` 18 键），`tools/ci/check.mjs` 增加不可逆判据对齐门禁。预算核算结论：G2/G4/G5 长段正文运行时化不可行，按候选原文改以补逐字契约断言结案。
 
 规则锚 G5 骨架单一源（2026-12-25）：`lib/anchor-text.js` 的 `FULL_FINAL_SKELETON_HEAD` 由 `FINAL_SECTION_TITLES` 派生，`anchorText` G5 行直接消费（逐行注记置于骨架末尾）；`finalFormatIssues` 的四段标题-正则配对同为 `FINAL_SECTION_TITLES.map` 派生。`tests/skill-compact-contract.test.mjs` 与 `tools/ci/check.mjs` 新增骨架源与消费断言，防止改标题时漏改规则锚。
+
+注入文案精简与预算锁定（2026-12-26）：在不改规则语义与模板的前提下压缩 SKILL 正本（重复门禁说明与冗余句）、`planMode` 英文冗余、GUIDANCE 与规则锚重复词；同步修正本段 `PROMPT_BUDGETS` 键数口径为 18。实测 skillRaw 5893→5580 / skillBody 5808→5495（-313）、planMode 1721→1444（-277）、guidanceStd 1607→1561 / guidancePtc 1874→1828（-46）、anchorStd 1329→1295 / anchorPtc 1597→1563 / anchorPrev 1368→1334（-34），其余面不变；`PROMPT_BUDGETS` 将上述 8 个面上限按实测下调（记于 `tests/prompt-budget.test.mjs`），CI 仍 67/67。
 
 ## Deep PTC 适配与设置开关
 

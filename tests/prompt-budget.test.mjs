@@ -70,6 +70,8 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
   // guidanceStd 1659 / guidancePtc 1926 / anchorStd 1314 / anchorPtc 1582 / anchorPrev 1353 / persona 348，上限按实测上调至 1660/1930/1320/1590/1360/350（记于 CHANGELOG/DETAIL）。
   // 2026-12-25 模板统一补分隔行 | --- | --- | 并显式禁止压成单行：guidanceStd 1689 / guidancePtc 1956 / anchorStd 1326 / anchorPtc 1594 / anchorPrev 1365 / persona 359，
   // 上限按实测上调至 1690/1960/1330/1600/1370/360（记于 CHANGELOG/DETAIL）。
+  // 2026-12-26 注入文案精简（SKILL / planMode / GUIDANCE / 规则锚，规则语义不变）：实测 guidanceStd 1561 / guidancePtc 1828 / anchorStd 1295 / anchorPtc 1563 / anchorPrev 1334 / planMode 1444 / skillRaw 5580 / skillBody 5495；
+  // 上述 8 个面上限按实测下调为 1561/1828/1295/1563/1334/1444/5580/5495（记于 CHANGELOG/DETAIL），其余预算未动。
   // 2026-12-17 注入面恢复 G1-G5 编号：GUIDANCE 条目1补 G2、规则锚五段加 [G1]..[G5]。
   // 实剥离 AUTHORITY_TEXT 后实测 guidanceStd 1494 / guidancePtc 1769、anchorStd 1105 / anchorPtc 1359 / anchorPrev 1144，均在上限内，上限不动（字符预算冻结）。
   assert.ok(Object.keys(measured).length === Object.keys(PROMPT_BUDGETS).length,

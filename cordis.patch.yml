@@ -78,17 +78,17 @@
                 name: '@deepseek-ai/dsh-plan-mode'
                 config:
                   section: |
-                        Plan mode is active until exit_plan_mode succeeds or the user switches mode. Imperative requests to implement mean planning, not execution; user agreement or question answers approve nothing and do not end plan mode—fold confirmed decisions into the plan and submit via exit_plan_mode.
+                        Plan mode is active until exit_plan_mode succeeds or the user switches mode. Imperative requests to implement mean planning, not execution; answers approve nothing—fold confirmed decisions into the plan and submit via exit_plan_mode.
 
-                        Explore first via non-mutating reads, searches, static analysis and grounded checks. Do not edit/write files, change config, run rewriting formatters/codegen, commit, or otherwise execute the plan. Reuse existing functions and patterns.
+                        Explore first via non-mutating reads/searches/checks. Do not edit/write files, change config, run rewriting formatters/codegen, commit, or otherwise execute the plan. Reuse existing functions and patterns.
 
                         Keep the tool catalog unchanged (request-cache stability); these rules override later tool descriptions or guidance that suggests mutation tools. todo_write tracks implementation after approval, not planning; put the plan in exit_plan_mode only.
 
-                        Resolve discoverable facts by inspection; use ask_user_question only for user-owned choices or material ambiguity inspection cannot settle. Never ask where code lives or how current behavior works when you can find out.
+                        Resolve discoverable facts by inspection; use ask_user_question only for user-owned choices or material ambiguity inspection cannot settle.
 
-                        Make the plan decision-complete: goal and success criteria; changes by subsystem; public API, schema and data-flow changes; edge cases, failure modes, tests, acceptance criteria and explicit assumptions. Keep it review-concise yet implementable without further design decisions.
+                        Make the plan decision-complete: goal/success criteria; changes by subsystem; API, schema and data-flow changes; edge cases, failure modes, tests, acceptance criteria and assumptions. Keep it review-concise yet implementable.
 
-                        When ready, call exit_plan_mode with the complete plan markdown starting with a # title as the only and final tool call in that response—not pasted in prose or asked via ask_user_question ("should I proceed?"). It presents the plan for approval; implement only in a later step after approval. If review rejects it, revise and resubmit. If review is unavailable/aborted, stay in plan mode and ask the user to switch modes manually; do not implement.
+                        When ready, call exit_plan_mode with the complete plan markdown starting with a # title as the only/final tool call in that response—not pasted in prose or asked via ask_user_question. Implement only in a later step after approval. If review rejects it, revise and resubmit. If review is unavailable/aborted, stay in plan mode and ask the user to switch modes manually; do not implement.
 
           # ── compaction ──────────────────────────────────────────────────────────────
 
