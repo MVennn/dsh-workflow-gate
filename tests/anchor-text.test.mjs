@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { anchorText, progressText, finalRepairText, TODO_CONFIRM_RULE, OPENING_TABLE_LITERAL, delegationRecheckText, delegationRecheckDue, DELEGATION_RECHECK_FIRST, DELEGATION_RECHECK_EVERY, DELEGATION_RECHECK_DENSE_UNTIL, DELEGATION_RECHECK_SPARSE_EVERY } from '../lib/anchor-text.js';
+import { anchorText, progressText, TODO_CONFIRM_RULE, OPENING_TABLE_LITERAL, delegationRecheckText, delegationRecheckDue, DELEGATION_RECHECK_FIRST, DELEGATION_RECHECK_EVERY, DELEGATION_RECHECK_DENSE_UNTIL, DELEGATION_RECHECK_SPARSE_EVERY } from '../lib/anchor-text.js';
+import { finalRepairText } from '../lib/format-guards.js';
 import { WORKFLOW_GUIDANCE } from '../lib/index.js';
 import { GATES, GATE_IDS, tagged, plain, SKILL_GATE_HEADINGS, SKILL_SKILL_FIELD } from '../lib/rules-manifest.js';
 
@@ -82,8 +83,8 @@ test('todo items are confirmed as soon as each sub-task finishes', () => {
   assert.match(TODO_CONFIRM_RULE, /每完成一个 todo 小任务/);
   assert.match(TODO_CONFIRM_RULE, /立刻 todo_write 把它标 completed/);
   assert.match(TODO_CONFIRM_RULE, /禁止攒到最后一次性确认/);
-  assert.ok(progressText(2, 0).includes(TODO_CONFIRM_RULE));
-  assert.ok(progressText(4, 3).includes(TODO_CONFIRM_RULE));
+  assert.ok(!progressText(2, 0).includes(TODO_CONFIRM_RULE));
+  assert.ok(!progressText(4, 3).includes(TODO_CONFIRM_RULE));
   assert.ok(WORKFLOW_GUIDANCE.includes(TODO_CONFIRM_RULE));
 });
 
@@ -223,7 +224,7 @@ test('pre-final reconciliation and compressed pointer recheck are required on ev
 // ── 四副本收敛：规则要点清单驱动的一致性安全网 ─────────────────────────
 // 每条规则要点是机器可读正本；四个注入面（skill 正本 / 提示摘要 / 每轮规则锚 / persona）
 // 各自措辞与长度不同，但必须都能被清单里的 needle 命中。改规则时改清单 + 各面，本测试兜底防漂移。
-// persona 预算极小（288/300）且只负责少数要点，值为 null 表示该条不约束 persona。
+// persona 预算极小（365/365）且只负责少数要点，值为 null 表示该条不约束 persona。
 const RULES_INVARIANTS = [
   { id: 'G1-G5 编号可追溯', surfaces: {
     skill: GATE_IDS,

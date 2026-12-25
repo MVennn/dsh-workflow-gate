@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { finalFormatIssues, finalRepairText } from '../lib/anchor-text.js';
+import { finalFormatIssues, finalRepairText } from '../lib/format-guards.js';
 import { applyTurnStopGuard, installTurnAnchor } from '../lib/turn-anchor.js';
 
 const LIGHT_FINAL = [

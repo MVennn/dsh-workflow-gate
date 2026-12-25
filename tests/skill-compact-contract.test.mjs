@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { anchorText, OPENING_TABLE_LITERAL, COMPACT_RULES, FINAL_SECTION_TITLES, FINAL_SKELETON_LITERAL, FULL_FINAL_SKELETON_HEAD, PERSONA_PREFIX, finalFormatIssues, finalRepairText } from '../lib/anchor-text.js';
+import { anchorText, OPENING_TABLE_LITERAL, COMPACT_RULES, FINAL_SECTION_TITLES, FINAL_SKELETON_LITERAL, FULL_FINAL_SKELETON_HEAD, PERSONA_PREFIX } from '../lib/anchor-text.js';
 import { GATES, tagged } from '../lib/rules-manifest.js';
-import { WORKFLOW_GUIDANCE, COMPACT_HEADER } from '../lib/index.js';
-import { OPENING_FIELDS } from '../lib/format-guards.js';
+import { WORKFLOW_GUIDANCE } from '../lib/index.js';
+import { OPENING_FIELDS, finalFormatIssues, finalRepairText } from '../lib/format-guards.js';
 
 // 交接 §继续优化 第 1 项：SKILL 正本与紧凑摘要/格式门禁的逐字契约。
 // 任一面的模板字段、分隔行或骨架顺序漂移，CI 立即失败；不改 persona 预算。
@@ -21,7 +21,6 @@ test('SKILL G2 locked template equals OPENING_TABLE_LITERAL field-by-field', () 
     'OPENING_FIELDS drifted from OPENING_TABLE_LITERAL');
   for (const [name, text] of [
     ['anchor', anchorText(1, '')],
-    ['COMPACT_HEADER', COMPACT_HEADER],
     ['persona', PERSONA_PREFIX],
   ]) assert.ok(text.includes(OPENING_TABLE_LITERAL), name + ' missing OPENING_TABLE_LITERAL');
 });
@@ -32,7 +31,6 @@ test('G5 final skeleton order is single-sourced across SKILL, compact summary an
   const titles = [...skeletonLine.split('；')[0].matchAll(/## ([^`（]+)/g)].map((m) => m[1].trim().replace(/`.*$/, ''));
   assert.deepEqual(titles, FINAL_SECTION_TITLES, 'SKILL G5 skeleton drifted from FINAL_SECTION_TITLES');
   assert.ok(COMPACT_RULES.includes(FINAL_SKELETON_LITERAL), 'compact summary drifted from FINAL_SECTION_TITLES');
-  assert.ok(COMPACT_HEADER.includes(FINAL_SKELETON_LITERAL), 'COMPACT_HEADER drifted from FINAL_SECTION_TITLES');
   const yaml = readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8');
   const personaBlock = yaml.split(/\r?\n/).filter((l) => /^ {16}/.test(l)).map((l) => l.slice(16)).join('\n');
   assert.ok(personaBlock.includes(FINAL_SKELETON_LITERAL), 'persona prefix drifted from FINAL_SECTION_TITLES');

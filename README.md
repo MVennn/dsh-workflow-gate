@@ -6,7 +6,7 @@
 
   <p>给 DSH 会话装上一套三段式工作门面：开工复述、进度句、最终答复。</p>
 
-  <p><a href="https://github.com/MVennn/dsh-workflow-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MVennn/dsh-workflow-gate/ci.yml?branch=main" alt="CI"></a> <a href="https://github.com/MVennn/dsh-workflow-gate/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MVennn/dsh-workflow-gate" alt="License"></a> <img src="https://img.shields.io/badge/DSH-0.3.0--rc.2%20%7C%200.4-4f46e5" alt="DSH 0.3.0-rc.2 | 0.4"> <img src="https://img.shields.io/badge/version-0.3.7-16a34a" alt="version 0.3.7"></p>
+  <p><a href="https://github.com/MVennn/dsh-workflow-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MVennn/dsh-workflow-gate/ci.yml?branch=main" alt="CI"></a> <a href="https://github.com/MVennn/dsh-workflow-gate/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MVennn/dsh-workflow-gate" alt="License"></a> <img src="https://img.shields.io/badge/DSH-0.3.0--rc.2%20%7C%200.4-4f46e5" alt="DSH 0.3.0-rc.2 | 0.4"> <img src="https://img.shields.io/badge/version-0.3.8-16a34a" alt="version 0.3.8"></p>
 </div>
 
 ## 这是什么
@@ -26,7 +26,7 @@ dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名�
 
 ## 安装
 
-1. 在 DSH 0.3.0-rc.2 至 0.4.x 的当前 profile 里，把本仓库作为本地 bundle 加载；它会应用 `cordis.patch.yml`，注册宿主插件 `workflow-gate` 和 preset `workflow-gate`。
+1. 在 DSH 0.3.0-rc.2 至 0.4.x 的当前 profile 里，把本仓库作为本地 bundle 加载；它会应用 `cordis.patch.yml`，注册宿主插件条目 `workflow-gate`（name `dsh-workflow-gate`）和 preset 条目 `preset-workflow-gate`（preset 配置 id `workflow-gate`，显示名「三段式工作流门面」）。
 2. 新建会话，在 agent preset 里选择「三段式工作流门面」。
 3. 发送任意任务；正常情况下首条回复应以开工复述开头（标题、横幅、独立分隔线（上下留空行），后接两列五项竖排表：左列项名、右列值；表格上方不再写「开工表」标题）。完整格式口径见下方「效果」一节。
 
@@ -42,16 +42,17 @@ dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名�
 - 最终答复以 `#` 开头，按模板输出标题、横幅、分隔线与收尾骨架：结论与改动、验证证据、边界/未验证、过程之间各用独立一行 `---` 分隔，发送前还要过格式门禁；本插件在收尾检查可见结构，并要求「验证证据」含硬可判定标记（命令+参数 / `exit code N` / 测试数 / `路径:行号`），裸「通过/失败/全绿/工具名」与空泛「已验证」会被回注修正（只判形状不判真伪）；不合规时自动回注修正并续轮（同一轮最多 2 次）。各槽位只需轻提醒、不设字数门槛：`# 标题` 写话题、别把结论搬上来（通常比横幅短），`> 横幅` 写最想让人知道的那一句结论（别写成时间/技能名这类流水）；`结论与改动` 写交付物本身，`验证证据` 写本轮真跑过的命令/回读与输出，`过程` 写主线怎么走到的（从简，不复述结论）。「边界/未验证」只写本轮「结论与改动」还没被本轮「验证证据」撑住的点（没验证的点 + 原因 + 会影响什么），全有证据写 `无`；泛泛项目局限、后续建议、可选优化、不敢动/没顺手做的事与 `[待补: …]` 缺口不写。
 - 门面规则不读取本机旧配置、不依赖私有路径或外部脚本。
 - SKILL 正本门编号与 manifest 保持同步由漂移检测守护：改编号忘改 SKILL 章节标题会被测试抓到。
-- G1–G5 编号与语义收敛到 lib/rules-manifest.js 单一来源，提示摘要与每轮规则锚都从它派生，编号只定义一次。
+- G1–G5 的编号、门名与 SKILL 标题锚点由 `lib/rules-manifest.js` 统一提供；提示摘要、每轮规则锚和漂移测试都从它派生编号（编号只定义一次）。完整规则语义仍在 `skills/workflow-gate/SKILL.md`，由 `RULES_INVARIANTS` 约束各注入面，不在 manifest 里定义语义。
 - 五门编号贯穿规则摘要与每轮规则锚：开工复述/门面可见（G2）、技能（G1）、取证（G3）、委派（G4）、验证（G5）；正本 SKILL 各门标题与技能字段也带编号，不再出现「摘要里找不到 G2」。
 - SKILL 正本的开工表与最终骨架由 `tests/skill-compact-contract.test.mjs` 逐字对账 `lib/anchor-text.js` 的 `OPENING_TABLE_LITERAL` / `FINAL_SECTION_TITLES`，模板或顺序漂移即 CI 失败；persona 与紧凑摘要共享同一最终骨架顺序。
 - 四个注入面（SKILL 正本 / 提示摘要 / 每轮规则锚 / persona）的规则一致性由 tests/anchor-text.test.mjs 的 RULES_INVARIANTS 清单驱动断言兜底：每条核心规则要点必须在每个被约束的注入面出现，防「正本改了锚点没改」的同步漂移；persona 预算极小只约束其负责的少数要点。
 - 委派由 AI 按收益判断，不设默认或数量阈值：有真正独立可验收的分片、可并行的成批只读取证，或独立审查/多视角/跨轮调研确有价值时再派；小任务、强依赖不可拆、写域重叠或自己做更快时直做。委派格仍写 派/不派，派时沿用一事一主分工表、同写文件单写者和任务书要求。委派格必须当场写 `派：<首个子任务>` 或 `不派：<原因+对象>`，「先看主线再考虑/待定」会被开工表格式门禁打回；开工时的 `不派` 只代表当时可见信息下的结论。同一轮前 18 步每 3 步、之后每 20 步（第 38、58… 步）插件还会投「委派复查锚」（前 18 步完整版、后段短版）：按已拿到的事实回看，把可拆的只读取证/独立审查分出去加速：出现真正独立可验收/可并行的新分片就当场派（同样走 todo 派发/验收项、分工表与一事一主，已派不重派），并顺带复核开工表「最大假设」是否仍成立；没有就照常继续；复查不重发开工复述、不回改开工表，开工复述仍只发一次。
 - 规则是公开、无个人化路径的净室实现；宿主没有对应工具时降级为自检，不伪造工具。
-- 完成即确认：每完成一个 todo 小任务立刻 `todo_write` 标 completed 并推进下一项，不攒到收尾；锚点与宿主 todo 过期提醒（4 步）兜底。
+- 完成即确认：每完成一个 todo 小任务立刻 `todo_write` 标 completed 并推进下一项，不攒到收尾；SKILL、提示摘要、每轮规则锚与 persona 仍都写明，进度锚自 0.3.8 起不再逐轮重复这句，宿主 todo 过期提醒（4 步）兜底。
 - Deep PTC 适配默认开启，可在「插件 → 三段式工作流门面 → 配置」或「设置 → 三段式工作流」的「Deep PTC 模式适配」开关关闭。开启时仅在 `deep-ptc` 会话（含 0.4 的 `deep-ptc:*`）：注册全局 `workflow-gate` 技能、提示通过一条 `run_code` 包住 `await tools.todo_write(...)` 等工具调用、规则锚追加 PTC 约束（含「记忆快照≠证据」）；按宿主 `progress-updates` 探测结果决定由原生提醒接管还是回退本插件进度锚（委派复查锚独立于进度锚，开启适配时仍按步投递）；关闭后回退普通文案与进度锚，非 `deep-ptc` 会话不受影响。
 - 预设主从（2026-12-16）：Deep PTC 适配开启时，order 10250 的授权段会对 `deep-ptc` 会话追加「workflow-gate 为主、Deep PTC 为辅」的优先声明——流程、格式、判断权、委派按 workflow-gate，Deep PTC 的 run_code/todo/skills/子代理/present/环境能力与不冲突纪律照用；Deep PTC persona 里「大任务先给计划等批准」「不确定先问/列选项/指令冲突问谁赢」等默认让位，显式 `/plan` 仍按 plan mode，提问卡/确认卡只用于四类例外；PTC 专用规则与每轮规则锚同步带一句主从提示。非 `deep-ptc` 不追加，关适配时不追加。
-- 提示分层不重复：persona、全局 guidance、plan-mode 与每轮锚点只保留行为约束和入口，分工表字段、阈值、模板与例外以 SKILL 为准；Deep PTC runtime 注册只注入去 frontmatter 的正文，条件修正文案只给必要诊断与可执行下一步。
+- 会话级统计（0.3.8）：`lib/turn-anchor.js` 导出 `workflowGateStats(sessionId)`，并由 `lib/index.js:9` 再导出；`package.json` 的 `exports["."]` 指向 `./lib/index.js`，可直接从包根入口 `import { workflowGateStats } from 'dsh-workflow-gate'`（仓内/宿主源码也可相对导入 `./lib/turn-anchor.js`，但 package exports 不暴露该子路径）。返回冻结的只读计数快照（无参时按 `String(sessionKey)` 返回全部会话）；`turnCount` 是已分配的新轮锚数，`openingAuditCount` / `openingIssueCount` 是问题开工审计次数 / issues 条数合计，`openingRepairCount` / `finalRepairCount` 是分别通过每轮预算并发起开工 / 最终格式修正回注的次数（超预算不计，不保证宿主投递结果）。累计只存于宿主进程内存（最多 200 个会话键，FIFO 淘汰），每次 `turn/end` 清理本轮状态后经宿主 logger 本地打 `[workflow-gate] stats` + JSON，无外传；目前没有 A/B 数据，提速与完成度收益靠这些计数观测。
+- 提示分层与有意重复：完整口径仅在 `skills/workflow-gate/SKILL.md`，但并非零重复——`完成即确认` 等关键约束仍同时出现在 SKILL、全局 guidance、每轮规则锚与 persona 四处，开工表字面也由这四处共用，作为近位约束与入口的有意冗余。0.3.8 去掉了 `progressText` 每步重复的 TODO 确认句，并删除 `lib/anchor-text.js` 中与 `lib/format-guards.js` 重复的旧格式守卫副本（该文件 203→73 行）；Deep PTC runtime 注册只注入去 frontmatter 的正文，条件修正文案只给必要诊断与可执行下一步。
 
 完整口径见 [workflow-gate 规则](https://github.com/MVennn/dsh-workflow-gate/blob/main/skills/workflow-gate/SKILL.md) 与 [机制说明](https://github.com/MVennn/dsh-workflow-gate/blob/main/docs/DETAIL.md)。
 
@@ -81,7 +82,7 @@ dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名�
 
 非官方项目，与 DeepSeek 无关联。
 按现状提供，不附带任何明示或暗示的担保；使用前请自行评估对现有 DSH profile 的影响。
-本仓库不收集遥测数据；安装前请自行备份 profile 与相关配置。
+本仓库不向外部发送遥测；插件仅在宿主进程内存中保留会话级计数，并在 `turn/end` 经宿主 logger 本地记录 `[workflow-gate] stats`（见 `docs/DETAIL.md`），不网络上报；安装前请自行备份 profile 与相关配置。
 
 ## 开源鸣谢
 

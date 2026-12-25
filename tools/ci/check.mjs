@@ -2,9 +2,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { COMPACT_RULES, PERSONA_PREFIX, FULL_FINAL_SKELETON_HEAD, FINAL_SECTION_TITLES, anchorText } from "../../lib/anchor-text.js";
+import { PERSONA_PREFIX, FULL_FINAL_SKELETON_HEAD, FINAL_SECTION_TITLES, anchorText } from "../../lib/anchor-text.js";
 import { tagged, GATES } from "../../lib/rules-manifest.js";
-import { COMPACT_HEADER } from "../../lib/index.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const README_SECTIONS = ["这是什么", "环境要求", "安装", "效果", "卸载", "备用模式（CDP）", "反馈", "免责声明", "开源鸣谢", "许可证"];
@@ -39,6 +38,550 @@ function linkTargets(text) {
   return links;
 }
 
+const TICK = String.fromCharCode(96);
+
+function isLineBreakChar(ch) {
+  return ch === "\n" || ch === "\r" || ch === "\u2028" || ch === "\u2029";
+}
+
+function readJsString(src, start) {
+  const quote = src[start];
+  let i = start + 1;
+  while (i < src.length) {
+    const ch = src[i];
+    if (ch === "\\") {
+      i += src[i + 1] === "\r" && src[i + 2] === "\n" ? 3 : 2;
+      continue;
+    }
+    if (ch === quote) return { value: src.slice(start + 1, i), end: i + 1 };
+    if (ch === "\n" || ch === "\r") break;
+    i++;
+  }
+  return { value: src.slice(start + 1, i), end: i };
+}
+
+function skipJsTemplateExpression(src, start) {
+  let i = start;
+  let depth = 1;
+  while (i < src.length) {
+    const ch = src[i];
+    if (ch === "'" || ch === '"') { i = readJsString(src, i).end; continue; }
+    if (ch === TICK) { i = skipJsTemplate(src, i); continue; }
+    if (ch === "/" && src[i + 1] === "/") { i += 2; while (i < src.length && !isLineBreakChar(src[i])) i++; continue; }
+    if (ch === "/" && src[i + 1] === "*") { i += 2; while (i < src.length && !(src[i] === "*" && src[i + 1] === "/")) i++; i += 2; continue; }
+    if (ch === "{") { depth++; i++; continue; }
+    if (ch === "}") { depth--; i++; if (depth === 0) return i; continue; }
+    i++;
+  }
+  return i;
+}
+
+function skipJsTemplate(src, start) {
+  let i = start + 1;
+  while (i < src.length) {
+    const ch = src[i];
+    if (ch === "\\") { i += 2; continue; }
+    if (ch === TICK) return i + 1;
+    if (ch === "$" && src[i + 1] === "{") { i = skipJsTemplateExpression(src, i + 2); continue; }
+    i++;
+  }
+  return i;
+}
+
+function skipJsRegex(src, start) {
+  let i = start + 1;
+  let inClass = false;
+  while (i < src.length) {
+    const ch = src[i];
+    if (ch === "\\") { i += 2; continue; }
+    if (isLineBreakChar(ch)) return -1;
+    if (ch === "[") inClass = true;
+    else if (ch === "]") inClass = false;
+    else if (ch === "/" && !inClass) {
+      i++;
+      while (i < src.length && /[A-Za-z]/.test(src[i])) i++;
+      return i;
+    }
+    i++;
+  }
+  return -1;
+}
+
+function regexAllowedAfter(prev) {
+  if (!prev) return true;
+  if (prev.t === "id") {
+    return ["return", "throw", "case", "delete", "void", "typeof", "instanceof", "in", "of", "new", "do", "else", "yield", "await"].includes(prev.v);
+  }
+  if (prev.t === "punct") return prev.v !== ")" && prev.v !== "]" && prev.v !== "}";
+  return false;
+}
+
+function tokenizeJs(src) {
+  const tokens = [];
+  let i = 0;
+  let sawNewline = false;
+  const push = (t, v) => { tokens.push({ t, v, nl: sawNewline }); sawNewline = false; };
+  if (src.startsWith("#!")) { while (i < src.length && !isLineBreakChar(src[i])) i++; }
+  while (i < src.length) {
+    const ch = src[i];
+    if (isLineBreakChar(ch)) { sawNewline = true; i++; continue; }
+    if (/\s/.test(ch)) { i++; continue; }
+    if (ch === "/" && src[i + 1] === "/") { i += 2; while (i < src.length && !isLineBreakChar(src[i])) i++; continue; }
+    if (ch === "/" && src[i + 1] === "*") {
+      i += 2;
+      while (i < src.length && !(src[i] === "*" && src[i + 1] === "/")) { if (isLineBreakChar(src[i])) sawNewline = true; i++; }
+      i += 2;
+      continue;
+    }
+    if (ch === "'" || ch === '"') { const r = readJsString(src, i); push("str", r.value); i = r.end; continue; }
+    if (ch === TICK) { i = skipJsTemplate(src, i); push("tmpl", TICK); continue; }
+    if (ch === "/" && regexAllowedAfter(tokens[tokens.length - 1])) {
+      const end = skipJsRegex(src, i);
+      if (end !== -1) { push("regex", src.slice(i, end)); i = end; continue; }
+    }
+    if (/[A-Za-z_$]/.test(ch) || ch.charCodeAt(0) >= 128) {
+      let j = i + 1;
+      while (j < src.length && (/[A-Za-z0-9_$]/.test(src[j]) || src[j].charCodeAt(0) >= 128)) j++;
+      push("id", src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (/[0-9]/.test(ch) || (ch === "." && /[0-9]/.test(src[i + 1] || ""))) {
+      let j = i + 1;
+      while (j < src.length && /[0-9A-Za-z_.]/.test(src[j])) j++;
+      push("num", src.slice(i, j));
+      i = j;
+      continue;
+    }
+    push("punct", ch);
+    i++;
+  }
+  return tokens;
+}
+
+function exportedNames(source) {
+  const tokens = tokenizeJs(source);
+  const names = new Set();
+  const imported = new Set();
+  const len = tokens.length;
+  const isPunct = (tk, v) => !!tk && tk.t === "punct" && tk.v === v;
+  const isId = (tk, v) => !!tk && tk.t === "id" && (v === undefined || tk.v === v);
+  const isSpreadAt = (i) => isPunct(tokens[i], ".") && isPunct(tokens[i + 1], ".") && isPunct(tokens[i + 2], ".");
+  const afterPropertyDot = (i) => isPunct(tokens[i - 1], ".");
+
+  function parseImportClause(i) {
+    if (i >= len) return i;
+    if (tokens[i].t === "str") return i + 1;
+    if (tokens[i].t === "id") {
+      imported.add(tokens[i].v);
+      i++;
+      if (isPunct(tokens[i], ",")) i++;
+    }
+    if (isPunct(tokens[i], "*")) {
+      i++;
+      if (isId(tokens[i], "as")) {
+        i++;
+        if (tokens[i] && tokens[i].t === "id") { imported.add(tokens[i].v); i++; }
+      }
+    } else if (isPunct(tokens[i], "{")) {
+      i++;
+      while (i < len && !isPunct(tokens[i], "}")) {
+        if (isPunct(tokens[i], ",")) { i++; continue; }
+        const first = tokens[i];
+        i++;
+        if (!first || !(first.t === "id" || first.t === "str")) continue;
+        let local = first.v;
+        if (isId(tokens[i], "as")) {
+          i++;
+          if (tokens[i] && (tokens[i].t === "id" || tokens[i].t === "str")) { local = tokens[i].v; i++; }
+          else local = null;
+        }
+        if (local !== null) imported.add(local);
+      }
+      if (isPunct(tokens[i], "}")) i++;
+    }
+    if (isId(tokens[i], "from")) i++;
+    if (tokens[i] && tokens[i].t === "str") i++;
+    return i;
+  }
+
+  function canEndExpression(tk) {
+    if (!tk) return false;
+    if (tk.t === "punct") return tk.v === ")" || tk.v === "]" || tk.v === "}";
+    if (tk.t !== "id") return true;
+    return !["return", "throw", "case", "delete", "void", "typeof", "instanceof", "in", "of", "new", "do", "else", "yield", "await", "async", "function", "class", "const", "let", "var", "import", "export", "extends", "default", "from", "as", "static", "get", "set", "if", "for", "while", "switch", "try", "catch", "finally", "with"].includes(tk.v);
+  }
+
+  function startsStatement(tk) {
+    return tk.t === "id" && ["export", "import", "const", "let", "var", "function", "class", "async", "if", "for", "while", "do", "switch", "try", "with", "return", "throw", "debugger", "break", "continue"].includes(tk.v);
+  }
+
+  function skipInitializer(i) {
+    let depth = 0;
+    while (i < len) {
+      const tk = tokens[i];
+      if (tk.t === "punct") {
+        if (tk.v === "(" || tk.v === "[" || tk.v === "{") { depth++; i++; continue; }
+        if (tk.v === ")" || tk.v === "]" || tk.v === "}") {
+          if (depth === 0) break;
+          depth--;
+          i++;
+          continue;
+        }
+        if (depth === 0 && (tk.v === "," || tk.v === ";")) break;
+        i++;
+        continue;
+      }
+      if (depth === 0 && tk.nl && canEndExpression(tokens[i - 1]) && startsStatement(tk)) break;
+      i++;
+    }
+    return i;
+  }
+
+  function skipPatternDefault(i) {
+    let depth = 0;
+    while (i < len) {
+      const tk = tokens[i];
+      if (tk.t === "punct") {
+        if (tk.v === "(" || tk.v === "[" || tk.v === "{") { depth++; i++; continue; }
+        if (tk.v === ")" || tk.v === "]" || tk.v === "}") {
+          if (depth === 0) break;
+          depth--;
+          i++;
+          continue;
+        }
+        if (depth === 0 && tk.v === ",") break;
+      }
+      i++;
+    }
+    return i;
+  }
+
+  function skipBalanced(i) {
+    const open = tokens[i].v;
+    const close = open === "{" ? "}" : open === "[" ? "]" : ")";
+    let depth = 0;
+    while (i < len) {
+      const tk = tokens[i];
+      if (tk.t === "punct") {
+        if (tk.v === open) depth++;
+        else if (tk.v === close) { depth--; i++; if (depth === 0) return i; continue; }
+      }
+      i++;
+    }
+    return i;
+  }
+
+  function parseObjectPattern(i) {
+    while (i < len && !isPunct(tokens[i], "}")) {
+      if (isPunct(tokens[i], ",")) { i++; continue; }
+      const start = i;
+      if (isSpreadAt(i)) { i = parseBindingPattern(i + 3); continue; }
+      let keyName = null;
+      const key = tokens[i];
+      if (isPunct(key, "[")) {
+        i = skipBalanced(i);
+      } else {
+        if (key.t === "id" || key.t === "str" || key.t === "num") keyName = key.v;
+        i++;
+      }
+      if (isPunct(tokens[i], ":")) {
+        i++;
+        i = parseBindingPattern(i);
+      } else if (keyName !== null) {
+        names.add(keyName);
+      }
+      if (isPunct(tokens[i], "=")) i = skipPatternDefault(i + 1);
+      if (isPunct(tokens[i], ",")) i++;
+      else if (i === start) i++;
+    }
+    return isPunct(tokens[i], "}") ? i + 1 : i;
+  }
+
+  function parseArrayPattern(i) {
+    while (i < len && !isPunct(tokens[i], "]")) {
+      if (isPunct(tokens[i], ",")) { i++; continue; }
+      const start = i;
+      if (isSpreadAt(i)) { i = parseBindingPattern(i + 3); continue; }
+      i = parseBindingPattern(i);
+      if (isPunct(tokens[i], "=")) i = skipPatternDefault(i + 1);
+      if (isPunct(tokens[i], ",")) i++;
+      else if (i === start) i++;
+    }
+    return isPunct(tokens[i], "]") ? i + 1 : i;
+  }
+
+  function parseBindingPattern(i) {
+    if (i >= len) return i;
+    const tk = tokens[i];
+    if (tk.t === "id") { names.add(tk.v); return i + 1; }
+    if (isPunct(tk, "{")) return parseObjectPattern(i + 1);
+    if (isPunct(tk, "[")) return parseArrayPattern(i + 1);
+    return i + 1;
+  }
+
+  function parseVariableDeclarators(i) {
+    if (i >= len) return i;
+    i = parseBindingPattern(i);
+    while (i < len) {
+      const start = i;
+      if (isPunct(tokens[i], "=")) i = skipInitializer(i + 1);
+      if (isPunct(tokens[i], ",")) {
+        i++;
+        i = parseBindingPattern(i);
+        continue;
+      }
+      if (isPunct(tokens[i], ";")) return i + 1;
+      if (i === start) break;
+      return i;
+    }
+    return i;
+  }
+
+  function parseExportList(i) {
+    i++;
+    const entries = [];
+    while (i < len && !isPunct(tokens[i], "}")) {
+      if (isPunct(tokens[i], ",")) { i++; continue; }
+      const localTok = tokens[i];
+      if (!localTok || !(localTok.t === "id" || localTok.t === "str")) { i++; continue; }
+      i++;
+      let exported = localTok.v;
+      let hadAs = false;
+      if (isId(tokens[i], "as")) {
+        hadAs = true;
+        i++;
+        const aliasTok = tokens[i];
+        if (aliasTok && (aliasTok.t === "id" || aliasTok.t === "str")) { exported = aliasTok.v; i++; }
+        else continue;
+      }
+      entries.push({ local: localTok.v, exported, hadAs });
+    }
+    if (isPunct(tokens[i], "}")) i++;
+    if (isId(tokens[i], "from")) {
+      i++;
+      if (tokens[i] && tokens[i].t === "str") i++;
+      for (const e of entries) if (e.hadAs && e.exported !== e.local) names.add(e.exported);
+      return i;
+    }
+    for (const e of entries) if (!imported.has(e.local)) names.add(e.exported);
+    return i;
+  }
+
+  function parseExportStatement(i) {
+    if (i >= len) return i;
+    const first = tokens[i];
+    if (isId(first, "default")) { names.add("default"); return i + 1; }
+    let kw = first;
+    if (isId(first, "async") && isId(tokens[i + 1], "function")) { kw = tokens[i + 1]; i++; }
+    if (isId(kw, "function")) {
+      i++;
+      if (isPunct(tokens[i], "*")) i++;
+      if (tokens[i] && tokens[i].t === "id") { names.add(tokens[i].v); i++; }
+      return i;
+    }
+    if (isId(kw, "class")) {
+      i++;
+      if (tokens[i] && tokens[i].t === "id") { names.add(tokens[i].v); i++; }
+      return i;
+    }
+    if (isId(kw, "const") || isId(kw, "let") || isId(kw, "var")) return parseVariableDeclarators(i + 1);
+    if (isPunct(first, "*")) {
+      i++;
+      if (isId(tokens[i], "as")) {
+        i++;
+        if (tokens[i] && (tokens[i].t === "id" || tokens[i].t === "str")) { names.add(tokens[i].v); i++; }
+      }
+      return i;
+    }
+    if (isPunct(first, "{")) return parseExportList(i);
+    return i;
+  }
+
+  let i = 0;
+  let depth = 0;
+  while (i < len) {
+    const tk = tokens[i];
+    if (tk.t === "punct") {
+      if (tk.v === "{" || tk.v === "(" || tk.v === "[") depth++;
+      else if (tk.v === "}" || tk.v === ")" || tk.v === "]") depth = Math.max(0, depth - 1);
+      i++;
+      continue;
+    }
+    if (depth === 0 && tk.t === "id" && tk.v === "import" && !afterPropertyDot(i) && !isPunct(tokens[i + 1], "(") && !isPunct(tokens[i + 1], ".")) {
+      i = parseImportClause(i + 1);
+      continue;
+    }
+    i++;
+  }
+
+  i = 0;
+  depth = 0;
+  while (i < len) {
+    const tk = tokens[i];
+    if (tk.t === "punct") {
+      if (tk.v === "{" || tk.v === "(" || tk.v === "[") depth++;
+      else if (tk.v === "}" || tk.v === ")" || tk.v === "]") depth = Math.max(0, depth - 1);
+      i++;
+      continue;
+    }
+    if (depth === 0 && tk.t === "id" && tk.v === "export" && !afterPropertyDot(i)) {
+      i = parseExportStatement(i + 1);
+      continue;
+    }
+    i++;
+  }
+  return names;
+}
+
+function findDuplicateExports(sources) {
+  const owners = new Map();
+  for (const { file, source } of sources) {
+    for (const name of exportedNames(source)) {
+      if (!owners.has(name)) owners.set(name, new Set());
+      owners.get(name).add(file);
+    }
+  }
+  const duplicates = [];
+  for (const [name, files] of owners) if (files.size > 1) duplicates.push({ name, files: [...files] });
+  return duplicates;
+}
+
+function exportScanSelfTest() {
+  const js = (...lines) => lines.join("\n");
+  const cases = [
+    {
+      name: "两模块同名多声明 export const a=1,b=2 应检出",
+      sources: [
+        { file: "a.js", source: js("export const a = 1, b = 2;") },
+        { file: "b.js", source: js("export const a = 3, b = 4;") },
+      ],
+      expected: ["a", "b"],
+    },
+    {
+      name: "对象解构导出（别名/默认值/嵌套/剩余）应检出",
+      sources: [
+        { file: "a.js", source: js("const obj = {}; export const { left, right: alias = 1, nested: { deep = 2 } = {}, ...rest } = obj;") },
+        { file: "b.js", source: js("const obj = {}; export const { left, right: alias = 3, nested: { deep = 4 } = {}, ...rest } = obj;") },
+      ],
+      expected: ["alias", "deep", "left", "rest"],
+    },
+    {
+      name: "数组解构导出（空洞/默认值/嵌套/剩余）应检出",
+      sources: [
+        { file: "a.js", source: js("const xs = []; export const [first, , third = 1, [fourth], ...tail] = xs;") },
+        { file: "b.js", source: js("const xs = []; export const [first, , third = 2, [fourth], ...tail] = xs;") },
+      ],
+      expected: ["first", "fourth", "tail", "third"],
+    },
+    {
+      name: "export { a, b } 本地导出列表应检出",
+      sources: [
+        { file: "a.js", source: js("const a = 1; let b = 2; export { a, b };") },
+        { file: "b.js", source: js("let a = 3; const b = 4; export { a, b };") },
+      ],
+      expected: ["a", "b"],
+    },
+    {
+      name: "export { x as y } 应按导出别名 y 检出",
+      sources: [
+        { file: "a.js", source: js("const x = 1; export { x as y };") },
+        { file: "b.js", source: js("const x = 2; export { x as y };") },
+      ],
+      expected: ["y"],
+    },
+    {
+      name: "跨形态同名：声明 const y 与 export { x as y } 应检出",
+      sources: [
+        { file: "a.js", source: js("export const y = 1;") },
+        { file: "b.js", source: js("const x = 2; export { x as y };") },
+      ],
+      expected: ["y"],
+    },
+    {
+      name: "function/async function/class/生成器导出应检出",
+      sources: [
+        { file: "a.js", source: js("export function fn() {}", "export async function afn() {}", "export function* gen() {}", "export async function* agen() {}", "export class Box {}") },
+        { file: "b.js", source: js("export function fn() {}", "export async function afn() {}", "export function* gen() {}", "export async function* agen() {}", "export class Box {}") },
+      ],
+      expected: ["Box", "afn", "agen", "fn", "gen"],
+    },
+    {
+      name: "export default 按名 default 检出且不把本地函数名当导出名",
+      sources: [
+        { file: "a.js", source: js("export default function leftName() {}") },
+        { file: "b.js", source: js("export default function rightName() {}") },
+      ],
+      expected: ["default"],
+    },
+    {
+      name: "export * from 无名忽略；export * as ns 别名应检出",
+      sources: [
+        { file: "a.js", source: js("export * from './x.js';", "export * as sharedNs from './y.js';") },
+        { file: "b.js", source: js("export * from './z.js';", "export * as sharedNs from './w.js';") },
+      ],
+      expected: ["sharedNs"],
+    },
+    {
+      name: "export { x as y } from 重命名转出应按导出别名检出",
+      sources: [
+        { file: "a.js", source: js("export { x as y } from './m.js';") },
+        { file: "b.js", source: js("export { z as y } from './n.js';") },
+      ],
+      expected: ["y"],
+    },
+    {
+      name: "单模块多种导出形态不误报",
+      sources: [
+        { file: "only.js", source: js("const a = 1, b = 2; export { a, b as bee };", "export const c = 1, d = 2;", "export const { e, f: g = 1 } = obj;", "export function h() {}", "export class K {}", "export function* gen() {}", "export default function named() {}", "export * from './m.js';") },
+      ],
+      expected: [],
+    },
+    {
+      name: "两模块导出名互不重叠不误报",
+      sources: [
+        { file: "a.js", source: js("export const alpha = 1, beta = 2;", "export { alpha as gamma };") },
+        { file: "b.js", source: js("export const delta = 1;", "export function epsilon() {}") },
+      ],
+      expected: [],
+    },
+    {
+      name: "同名本地变量用不同别名导出不误报",
+      sources: [
+        { file: "a.js", source: js("const x = 1; export { x as alpha };") },
+        { file: "b.js", source: js("const x = 2; export { x as beta };") },
+      ],
+      expected: [],
+    },
+    {
+      name: "注释/字符串/模板/正则/属性名中的 export 字样不算导出",
+      sources: [
+        { file: "a.js", source: js("// export const ghost = 1;", "/* export function ghost2() {} */", "const text = 'export const ghost3 = 1;';", "const tpl = " + TICK + "export const ghost4 = 1;" + TICK + ";", "const re = /export\\s+const\\s+ghost6/;", "const obj = { export: 1 }; obj.export = 2;", "export const real = 1;") },
+        { file: "b.js", source: js("const text = \"export { real }\";", "export const realB = 2;") },
+      ],
+      expected: [],
+    },
+    {
+      name: "同名同义转发重导出与 import 后 re-export 不误报",
+      sources: [
+        { file: "origin.js", source: js("export const Config = 1;") },
+        { file: "facade.js", source: js("import { Config } from './origin.js';", "export { Config };") },
+        { file: "facade2.js", source: js("export { Config } from './origin.js';") },
+      ],
+      expected: [],
+    },
+  ];
+  const failures = [];
+  for (const c of cases) {
+    const actual = findDuplicateExports(c.sources).map((d) => d.name).sort();
+    const expected = [...c.expected].sort();
+    if (actual.join("\u0000") !== expected.join("\u0000")) {
+      failures.push(c.name + "：期望 [" + expected.join(", ") + "]，实际 [" + actual.join(", ") + "]");
+    }
+  }
+  return failures;
+}
+
 function png(rel) {
   if (!exists(rel)) return null;
   const b = readFileSync(join(ROOT, rel));
@@ -54,6 +597,15 @@ export function checkFacade() {
     const r = spawnSync(process.execPath, ["--check", join(ROOT, rel)], { encoding: "utf8" });
     if (r.status !== 0) fail("node --check failed: " + rel + "\n" + (r.stderr || "").trim());
   }
+
+  const libSources = readdirSync(join(ROOT, "lib"))
+    .filter((f) => f.endsWith(".js"))
+    .sort()
+    .map((f) => ({ file: "lib/" + f, source: read("lib/" + f) }));
+  for (const { name, files } of findDuplicateExports(libSources)) {
+    fail("导出名重复: " + name + " → " + files.join(", "));
+  }
+  for (const problem of exportScanSelfTest()) fail("导出解析自测失败: " + problem);
 
   const pkg = JSON.parse(read("package.json"));
   const pkgChecks = [
@@ -88,7 +640,6 @@ export function checkFacade() {
     const expectedPersona = PERSONA_PREFIX;
     if (personals.join("\n") !== expectedPersona) fail("cordis.patch.yml persona prefix must be generated from lib/anchor-text.js COMPACT_RULES");
   }
-  if (!COMPACT_HEADER.includes(COMPACT_RULES)) fail("lib/index.js COMPACT_HEADER must share lib/anchor-text.js COMPACT_RULES");
   const irreversible = "无备份且无法一句话恢复的破坏";
   if (read("lib/index.js").includes(irreversible) !== read("skills/workflow-gate/SKILL.md").includes(irreversible)) fail("irreversible criterion must stay aligned between SKILL and authority");
   if (FULL_FINAL_SKELETON_HEAD !== "骨架 # 标题 → > 横幅 → --- → ## " + FINAL_SECTION_TITLES.join(" → 独立 --- → ## ")) fail("lib/anchor-text.js FULL_FINAL_SKELETON_HEAD must derive from FINAL_SECTION_TITLES");

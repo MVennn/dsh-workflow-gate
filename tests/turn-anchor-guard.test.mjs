@@ -560,3 +560,126 @@ test('pre-step injects recheck and progress when a tool continuation has empty p
   const p2 = await stdPreStep({ agent: stdAgent, messages: [], step: 2, turn: 3 }, async () => ({ messages: [...history, runtimeContext] }));
   assert.equal(p2.messages[0].source.kind, 'plugin:workflow-gate:progress', 'existing progress anchor also survives an empty claimed base');
 });
+
+function installWithAgents(agents) {
+  const handlers = new Map();
+  installTurnAnchor({
+    on(type, handler) {
+      if (!handlers.has(type)) handlers.set(type, []);
+      handlers.get(type).push(handler);
+    },
+    get(name) { return name === 'agents' ? agents : undefined; },
+  });
+  return handlers;
+}
+
+test('turn/end completed does not follow up again after turn-stopping steered the turn', () => {
+  const session = { id: 'completed-opening-after-steer' };
+  const steered = [];
+  const followed = [];
+  const agent = { session, steer(message) { steered.push(message); }, followup(message) { followed.push(message); } };
+  const handlers = installWithAgents(new Map([[session.id, agent]]));
+  const emit = (type, ...args) => { for (const handler of handlers.get(type) || []) handler(...args); };
+  const opening = openingWithDelegation('不派：单步小任务，主线直做更快');
+  assert.deepEqual(openingFormatIssues(opening), []);
+
+  emit('session/event', session, assistantMessage(opening));
+  emit('agent/turn-stopping', { agent, turn: 1 });
+  assert.equal(steered.length, 1);
+  assert.equal(steered[0].source.kind, 'plugin:workflow-gate:turn-stopping');
+
+  emit('session/event', session, {
+    type: 'turn/end',
+    data: {
+      reason: { kind: 'completed' },
+      turn: 1,
+      message: { role: 'assistant', content: [{ type: 'text', text: opening }] },
+    },
+  });
+
+  assert.equal(followed.length, 0, 'already steered this turn, so completed fallback must not follow up again');
+  assert.equal(steered.length, 1);
+});
+
+test('agent/turn-stopping without numeric turn uses the recorded turn fallback', async () => {
+  const session = { id: 'turn-stopping-recorded-turn-fallback' };
+  const steered = [];
+  const followed = [];
+  const agent = { session, steer(message) { steered.push(message); }, followup(message) { followed.push(message); } };
+  const handlers = installWithOptions();
+  const emit = (type, ...args) => { for (const handler of handlers.get(type) || []) handler(...args); };
+  const opening = openingWithDelegation('不派：单步小任务，主线直做更快');
+  assert.deepEqual(openingFormatIssues(opening), []);
+
+  const preStep = handlers.get('agent/pre-step')[0];
+  const initial = await preStep({ agent, messages: [ORIGINAL_USER], step: 1, turn: 1 }, async () => ({ messages: [ORIGINAL_USER] }));
+  assert.deepEqual(kindsOf(initial), ['plugin:workflow-gate:anchor']);
+  emit('session/event', session, assistantMessage(opening));
+
+  const stopping = { agent, message: assistantMessage(opening).data.message };
+  emit('agent/turn-stopping', stopping);
+  assert.equal(followed.length, 0);
+  assert.equal(steered.length, 1);
+  assert.equal(steered[0].source.kind, 'plugin:workflow-gate:turn-stopping');
+  assert.equal(steered[0].source.turn, '1', 'missing payload.turn must fall back to the turn recorded by pre-step');
+  assert.match(steerText(steered[0]), /自动续轮/);
+
+  emit('agent/turn-stopping', stopping);
+  assert.equal(steered.length, 1, 'the recorded fallback turn should dedupe repeated stops');
+});
+
+test('turn/end completed with compliant opening still follows up when the turn was not steered', () => {
+  const session = { id: 'completed-opening-followup-unsteered' };
+  const steered = [];
+  const followed = [];
+  const agent = { session, steer(message) { steered.push(message); }, followup(message) { followed.push(message); } };
+  const handlers = installWithAgents(new Map([[session.id, agent]]));
+  const emit = (type, ...args) => { for (const handler of handlers.get(type) || []) handler(...args); };
+  const opening = openingWithDelegation('不派：单步小任务，主线直做更快');
+  assert.deepEqual(openingFormatIssues(opening), []);
+
+  emit('session/event', session, assistantMessage(opening));
+  emit('session/event', session, {
+    type: 'turn/end',
+    data: {
+      reason: { kind: 'completed' },
+      turn: 1,
+      message: { role: 'assistant', content: [{ type: 'text', text: opening }] },
+    },
+  });
+
+  assert.equal(steered.length, 0, 'completed fallback runs only when the turn was not steered');
+  assert.equal(followed.length, 1);
+  assert.equal(followed[0].source.kind, 'plugin:workflow-gate:turn-stopping');
+  assert.equal(followed[0].source.form, 'notice');
+  assert.equal(followed[0].source.summary, '复述后自动续轮');
+  assert.equal(followed[0].source.turn, 1);
+  assert.match(steerText(followed[0]), /自动续轮/);
+});
+
+test('turn/end without data.turn uses the pre-step recorded turn for the completed fallback', async () => {
+  const session = { id: 'completed-opening-recorded-turn' };
+  const steered = [];
+  const followed = [];
+  const agent = { session, steer(message) { steered.push(message); }, followup(message) { followed.push(message); } };
+  const handlers = installWithAgents(new Map([[session.id, agent]]));
+  const emit = (type, ...args) => { for (const handler of handlers.get(type) || []) handler(...args); };
+  const opening = openingWithDelegation('不派：单步小任务，主线直做更快');
+  assert.deepEqual(openingFormatIssues(opening), []);
+
+  const preStep = handlers.get('agent/pre-step')[0];
+  const initial = await preStep({ agent, messages: [ORIGINAL_USER], step: 1, turn: 1 }, async () => ({ messages: [ORIGINAL_USER] }));
+  assert.deepEqual(kindsOf(initial), ['plugin:workflow-gate:anchor']);
+  emit('session/event', session, assistantMessage(opening));
+  emit('session/event', session, {
+    type: 'turn/end',
+    data: {
+      reason: { kind: 'completed' },
+      message: { role: 'assistant', content: [{ type: 'text', text: opening }] },
+    },
+  });
+
+  assert.equal(followed.length, 1);
+  assert.equal(followed[0].source.kind, 'plugin:workflow-gate:turn-stopping');
+  assert.equal(followed[0].source.turn, '1', 'completed fallback must read turns before turn/end clears it');
+});
