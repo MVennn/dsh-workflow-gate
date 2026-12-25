@@ -30,7 +30,7 @@ dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名�
 2. 新建会话，在 agent preset 里选择「三段式工作流门面」。
 3. 发送任意任务；正常情况下首条回复应以开工复述开头（标题、横幅、独立分隔线（上下留空行），后接两列五项竖排表：左列项名、右列值；表格上方不再写「开工表」标题）。完整格式口径见下方「效果」一节。
 
-仓库已收录到 dsh-market 的精选目录，条目目前按 GitHub 源码安装；npm 包仍未发布。稳定 Release 会由[发布自动同步流程](https://github.com/MVennn/dsh-workflow-gate/blob/main/docs/RELEASE-AUTOMATION.md)附加固定名称的 `dsh-workflow-gate.tgz`，并向市场目录提交 `tarball` 条目 PR；合并后可按 Release 资产安装和自动更新。
+仓库已收录到 dsh-market 的精选目录，条目目前按 GitHub 源码安装；npm 包仍未发布。稳定 Release 会由[发布自动同步流程](https://github.com/MVennn/dsh-workflow-gate/blob/main/docs/RELEASE-AUTOMATION.md)附加固定名称的 `dsh-workflow-gate.tgz`，并在配置 `MARKET_SYNC_TOKEN` 后向市场目录提交或刷新 `tarball` 条目 PR；合并后可按 Release 资产安装和自动更新。
 安装验收：新会话的预设列表里应出现「三段式工作流门面」，首条回复的开工表按「效果」一节格式输出。
 本包只新增预设与宿主提示；不改 DSH 安装目录，也不替换现有 `~/.dsh` 配置。
 
