@@ -6,27 +6,27 @@
 
   <p>给 DSH 会话装上一套三段式工作门面：开工复述、进度句、最终答复。</p>
 
-  <p><a href="https://github.com/MVennn/dsh-workflow-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MVennn/dsh-workflow-gate/ci.yml?branch=main" alt="CI"></a> <a href="https://github.com/MVennn/dsh-workflow-gate/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MVennn/dsh-workflow-gate" alt="License"></a> <img src="https://img.shields.io/badge/DSH-%5E0.3.0--rc.2-4f46e5" alt="DSH ^0.3.0-rc.2"> <img src="https://img.shields.io/badge/version-0.3.5-16a34a" alt="version 0.3.5"></p>
+  <p><a href="https://github.com/MVennn/dsh-workflow-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MVennn/dsh-workflow-gate/ci.yml?branch=main" alt="CI"></a> <a href="https://github.com/MVennn/dsh-workflow-gate/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MVennn/dsh-workflow-gate" alt="License"></a> <img src="https://img.shields.io/badge/DSH-0.3.0--rc.2%20%7C%200.4-4f46e5" alt="DSH 0.3.0-rc.2 | 0.4"> <img src="https://img.shields.io/badge/version-0.3.6-16a34a" alt="version 0.3.6"></p>
 </div>
 
 ## 这是什么
 
 dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名为「三段式工作流门面」的 agent preset。
 它把开工复述、进度句和最终答复，以及技能、取证、委派、验证与自决规则写进宿主提示与包内 skill。
-它面向使用 DSH 0.3.0-rc.2 的团队与个人工作流：不替换 DSH 本体，也不动你现有的 DSH 旧流水线配置。
+ 它面向使用 DSH 0.3.0-rc.2 至 0.4.x 的团队与个人工作流：不替换 DSH 本体，也不动你现有的 DSH 旧流水线配置。
 它只负责会话门面，不提供模型、工具、网关或新的运行环境。
 
 ## 环境要求
 
-- DSH `^0.3.0-rc.2`；其他版本请先在测试 profile 验证。
+- DSH `>=0.3.0-rc.2 <0.5.0-0`；其他版本请先在测试 profile 验证。
 - Windows、macOS 或 Linux 上的 DSH 桌面端或 Web 端。
 - 本地运行仓库检查需要 Node 22+；不需要安装 npm 运行依赖。
 - 预设只引用 DSH 内置插件行，不依赖外部插件包。
-- 当前支持级别：已在 DSH 0.3.0-rc.2 上完成静态校验；真实会话加载仍建议先在测试 profile 验证。
+- 当前支持级别：已在 DSH 0.3.0-rc.2 与 0.4.0-alpha.1 上完成静态校验；真实会话加载仍建议先在测试 profile 验证。
 
 ## 安装
 
-1. 在 DSH 0.3.0-rc.2 的当前 profile 里，把本仓库作为本地 bundle 加载；它会应用 `cordis.patch.yml`，注册宿主插件 `workflow-gate` 和 preset `workflow-gate`。
+1. 在 DSH 0.3.0-rc.2 至 0.4.x 的当前 profile 里，把本仓库作为本地 bundle 加载；它会应用 `cordis.patch.yml`，注册宿主插件 `workflow-gate` 和 preset `workflow-gate`。
 2. 新建会话，在 agent preset 里选择「三段式工作流门面」。
 3. 发送任意任务；正常情况下首条回复应以开工复述开头（标题、横幅、独立分隔线（上下留空行），后接两列五项竖排表：左列项名、右列值；表格上方不再写「开工表」标题）。完整格式口径见下方「效果」一节。
 
@@ -38,7 +38,7 @@ dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名�
 
 - 每轮第一个工具调用前先出现两列五项竖排开工表（直接列在 `---` 后、`---` 上下各留空行，表头 `| 项 | 值 |`，五项各占一行，左列项名右列值，表格上方不加「开工表」标题，禁止横排五列）：做完的标志、最大假设、技能、取证、委派。复述后必须发出真实 tool call；正文里的 `run_code` 代码块不会被当成调用，`turn-stopping` 会自动续轮要求重新发起。开工复述也只需轻提醒：`# 标题` 写本轮话题、别把做法/结论搬上来（通常比横幅短），`> 横幅` 写这一轮要办成什么（不是结果；别写成时间/技能名这类流水）。
 - 只读评价档（0 次工具调用、0 写 0 改）免开复述表与 todo，只答结论（以 `#` 起）并过轻任务格式门禁（`skills/workflow-gate/SKILL.md:12`）。
-- 工具调用之间只有一句不超过 40 字的进度句；本插件内置进度锚（整合自 dsh-turn-anchor 1.0.1）负责触发；若同时装其他进度提醒插件请二选一。
+- 工具调用之间只有一句不超过 40 字的进度句；Deep PTC 会话按宿主 `progress-updates` 探测结果由原生提醒接管或回退本插件内置进度锚（整合自 dsh-turn-anchor 1.0.1）；若同时装其他进度提醒插件请二选一。
 - 最终答复以 `#` 开头，按模板输出标题、横幅、分隔线与收尾骨架：结论与改动、验证证据、边界/未验证、过程之间各用独立一行 `---` 分隔，发送前还要过格式门禁；本插件在收尾检查可见结构，并要求「验证证据」含硬可判定标记（命令+参数 / `exit code N` / 测试数 / `路径:行号`），裸「通过/失败/全绿/工具名」与空泛「已验证」会被回注修正（只判形状不判真伪）；不合规时自动回注修正并续轮（同一轮最多 2 次）。各槽位只需轻提醒、不设字数门槛：`# 标题` 写话题、别把结论搬上来（通常比横幅短），`> 横幅` 写最想让人知道的那一句结论（别写成时间/技能名这类流水）；`结论与改动` 写交付物本身，`验证证据` 写本轮真跑过的命令/回读与输出，`过程` 写主线怎么走到的（从简，不复述结论）。「边界/未验证」只写本轮「结论与改动」还没被本轮「验证证据」撑住的点（没验证的点 + 原因 + 会影响什么），全有证据写 `无`；泛泛项目局限、后续建议、可选优化、不敢动/没顺手做的事与 `[待补: …]` 缺口不写。
 - 门面规则不读取本机旧配置、不依赖私有路径或外部脚本。
 - SKILL 正本门编号与 manifest 保持同步由漂移检测守护：改编号忘改 SKILL 章节标题会被测试抓到。
@@ -48,7 +48,7 @@ dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名�
 - 委派由 AI 按收益判断，不设默认或数量阈值：有真正独立可验收的分片、可并行的成批只读取证，或独立审查/多视角/跨轮调研确有价值时再派；小任务、强依赖不可拆、写域重叠或自己做更快时直做。委派格仍写 派/不派，派时沿用一事一主分工表、同写文件单写者和任务书要求。委派格必须当场写 `派：<首个子任务>` 或 `不派：<原因+对象>`，「先看主线再考虑/待定」会被开工表格式门禁打回；开工时的 `不派` 只代表当时可见信息下的结论。同一轮前 30 步每 3 步、之后每 15 步（第 45、60… 步）插件还会投「委派复查锚」（前 30 步完整版、后段短版）：按已拿到的事实回看，出现真正独立可验收/可并行的新分片就当场派（同样走 todo 派发/验收项、分工表与一事一主，已派不重派），并顺带复核开工表「最大假设」是否仍成立；没有就照常继续；复查不重发开工复述、不回改开工表，开工复述仍只发一次。
 - 规则是公开、无个人化路径的净室实现；宿主没有对应工具时降级为自检，不伪造工具。
 - 完成即确认：每完成一个 todo 小任务立刻 `todo_write` 标 completed 并推进下一项，不攒到收尾；锚点与宿主 todo 过期提醒（4 步）兜底。
-- Deep PTC 适配默认开启，可在「插件 → 三段式工作流门面 → 配置」或「设置 → 三段式工作流」的「Deep PTC 模式适配」开关关闭。开启时仅在 `deep-ptc` 会话：注册全局 `workflow-gate` 技能、提示通过一条 `run_code` 包住 `await tools.todo_write(...)` 等工具调用、规则锚追加 PTC 约束，并关闭本插件自己的进度锚，让 Deep PTC 原生提醒接管（委派复查锚独立于进度锚，开启适配时仍按步投递）；关闭后回退普通文案与进度锚，非 `deep-ptc` 会话不受影响。
+- Deep PTC 适配默认开启，可在「插件 → 三段式工作流门面 → 配置」或「设置 → 三段式工作流」的「Deep PTC 模式适配」开关关闭。开启时仅在 `deep-ptc` 会话（含 0.4 的 `deep-ptc:*`）：注册全局 `workflow-gate` 技能、提示通过一条 `run_code` 包住 `await tools.todo_write(...)` 等工具调用、规则锚追加 PTC 约束（含「记忆快照≠证据」）；按宿主 `progress-updates` 探测结果决定由原生提醒接管还是回退本插件进度锚（委派复查锚独立于进度锚，开启适配时仍按步投递）；关闭后回退普通文案与进度锚，非 `deep-ptc` 会话不受影响。
 - 预设主从（2026-12-16）：Deep PTC 适配开启时，order 10250 的授权段会对 `deep-ptc` 会话追加「workflow-gate 为主、Deep PTC 为辅」的优先声明——流程、格式、判断权、委派按 workflow-gate，Deep PTC 的 run_code/todo/skills/子代理/present/环境能力与不冲突纪律照用；Deep PTC persona 里「大任务先给计划等批准」「不确定先问/列选项/指令冲突问谁赢」等默认让位，显式 `/plan` 仍按 plan mode，提问卡/确认卡只用于四类例外；PTC 专用规则与每轮规则锚同步带一句主从提示。非 `deep-ptc` 不追加，关适配时不追加。
 - 提示分层不重复：persona、全局 guidance、plan-mode 与每轮锚点只保留行为约束和入口，分工表字段、阈值、模板与例外以 SKILL 为准；Deep PTC runtime 注册只注入去 frontmatter 的正文，条件修正文案只给必要诊断与可执行下一步。
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.6] - 2026-12-25
+
+### Added
+
+- Deep PTC 0.4 原生进度提醒探测与回退（2026-12-24）：`lib/index.js` 新增 `hasNativeProgressReminder(ctx)` 与 `hostProgressNotice(ctx, native)`，通过 `systemPrompt.getSectionOrder` 与 `admission.stateOf()` 探测宿主是否已注册 `behavior:progress-updates`，统一注入宿主进度提醒接管/回退提示，不再把「二选一」写死；`lib/turn-anchor.js` 的 `installTurnAnchor` 接收 `hasNativeProgress` 回调，仅在原生提醒已装载时跳过内置进度锚，否则回退内置锚；`lib/anchor-text.js` 的 `PTC_ADAPTATION_RULE` 同步改为按探测结果二选一。`tests/ptc-adaptation.test.mjs` 与 `tests/turn-anchor-guard.test.mjs` 增补探测与回退回归用例。
+
+### Changed
+
+- DSH 0.4.0-alpha.1 适配：`package.json` 的 `engines.dsh` 由 `^0.3.0-rc.2` 放宽为 `>=0.3.0-rc.2 <0.5.0-0`，`tools/ci/check.mjs` 与 `README.md` 版本徽章同步；`lib/ptc.js` 的 `isDeepPtcSession` 同时识别精确 `deep-ptc` 与 `deep-ptc:*` 前缀，适配 0.4 多 persona 声明。
+- 规则与文档口径同步（2026-12-24/25）：`lib/anchor-text.js` 在 Deep PTC 规则锚补「记忆快照≠证据」；收尾骨架由「结论 + 改动」合并为「结论与改动」，顺序改为「结论与改动 → 验证证据 → 边界/未验证 → 过程」；`lib/turn-anchor.js` 的 `looksLikeOpening` 与 `openingFormatIssues` 校准开工表行识别并要求表后零正文，turn-stopping 改用稳定 `turnKey` 防同轮重复回注；README、docs/DETAIL、AGENTS、CONTRIBUTING 与 `tools/ci/check.mjs` 同步 10 节/README 检查、`.js` 语法检查、本地绝对路径扫描及 7 个测试文件共 58 项口径。
+
+### Fixed
+
+- 收紧可判定证据与路径:行号判据（`lib/anchor-text.js`）：`finalFormatIssues` 的 `路径:行号` 判据改为要求目录或盘符前缀，避免裸词误判；`tests/final-format.test.mjs` 随合并骨架与行号判据更新。
+- `node tools/ci/check.mjs` exit 0（58/58）。同步 README/DETAIL/CHANGELOG 与版本落点。
+
 ## [0.3.5] - 2026-12-18
 
 ### Fixed

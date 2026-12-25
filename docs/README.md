@@ -4,3 +4,4 @@
 - [../README.md](../README.md)：安装、效果、卸载与门面说明（中文）。
 - [../CONTRIBUTING.md](../CONTRIBUTING.md)：本地校验与提交约定。
 - [../CHANGELOG.md](../CHANGELOG.md)：版本记录。
+- [release-notes/0.3.6.md](release-notes/0.3.6.md)：0.3.6 Release 说明。

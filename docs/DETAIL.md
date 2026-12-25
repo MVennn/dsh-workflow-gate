@@ -133,6 +133,6 @@
 
 ## 兼容与验证
 
-- 要求 DSH `^0.3.0-rc.2`；无第三方运行时依赖（设置 schema 仅用可选宿主 peer `@deepseek-ai/schemastery`），仓库检查用 Node 22+ 执行 `npm run check`。
-- 检查覆盖：全部 `.mjs` 与 `.js` 的 `node --check`、README 10 节与 80–110 行、绝对链接、相对 Markdown 链接可解析、docs 索引无孤儿、必需文件与资产、`cordis.patch.yml` 关键行、本地绝对路径扫描、7 个 `node:test` 文件（共 57 项，`tools/ci/check.mjs:134`）。
+- 要求 DSH `>=0.3.0-rc.2 <0.5.0-0`；无第三方运行时依赖（设置 schema 仅用可选宿主 peer `@deepseek-ai/schemastery`），仓库检查用 Node 22+ 执行 `npm run check`。
+- 检查覆盖：全部 `.mjs` 与 `.js` 的 `node --check`、README 10 节与 80–110 行、绝对链接、相对 Markdown 链接可解析、docs 索引无孤儿、必需文件与资产、`cordis.patch.yml` 关键行、本地绝对路径扫描、7 个 `node:test` 文件（共 58 项，`tools/ci/check.mjs:134`）。
 - 本地 bundle 加载步骤见 README「安装」；卸载时移除 bundle 并新建会话即可。
