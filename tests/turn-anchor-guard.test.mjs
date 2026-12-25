@@ -460,20 +460,20 @@ test('delegation recheck anchor fires on the decayed schedule in Deep PTC, dedup
   assert.deepEqual(kindsOf(await at(5)), []);
   assert.deepEqual(kindsOf(await at(6)), ['plugin:workflow-gate:delegation-recheck']);
   assert.deepEqual(kindsOf(await at(9)), ['plugin:workflow-gate:delegation-recheck']);
-  assert.deepEqual(kindsOf(await at(33)), [], 'step 33 is outside the decayed schedule');
-  const dense30 = await at(30);
+  assert.deepEqual(kindsOf(await at(37)), [], 'step 37 is outside the decayed schedule');
+  const dense30 = await at(18);
   assert.deepEqual(kindsOf(dense30), ['plugin:workflow-gate:delegation-recheck']);
-  assert.match(steerText(dense30.messages.at(-1)), /委派复查锚 · 第 30 步/);
+  assert.match(steerText(dense30.messages.at(-1)), /委派复查锚 · 第 18 步/);
   assert.match(steerText(dense30.messages.at(-1)), /按现已拿到的事实回看委派/);
   assert.deepEqual(kindsOf(await at(44)), []);
-  const brief45 = await at(45);
+  const brief45 = await at(38);
   assert.deepEqual(kindsOf(brief45), ['plugin:workflow-gate:delegation-recheck']);
-  assert.match(steerText(brief45.messages.at(-1)), /委派复查锚 · 第 45 步/);
+  assert.match(steerText(brief45.messages.at(-1)), /委派复查锚 · 第 38 步/);
   assert.match(steerText(brief45.messages.at(-1)), /有独立可验收/);
   assert.match(steerText(brief45.messages.at(-1)), /最大假设/);
   assert.doesNotMatch(steerText(brief45.messages.at(-1)), /按现已拿到的事实回看委派/);
   assert.deepEqual(kindsOf(await at(46)), []);
-  assert.deepEqual(kindsOf(await at(60)), ['plugin:workflow-gate:delegation-recheck']);
+  assert.deepEqual(kindsOf(await at(58)), ['plugin:workflow-gate:delegation-recheck']);
 });
 
 test('delegation recheck reaches standard sessions while the opening anchor stays once per turn', async () => {

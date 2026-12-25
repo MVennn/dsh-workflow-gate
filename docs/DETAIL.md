@@ -14,7 +14,7 @@
 | 技能选择（G1） | SKILL + 提示摘要 | 先查技能清单，命中先加载；没有匹配就声明无匹配 |
 | 门面可见（G2） | SKILL + 提示摘要 | 开工复述（标题、横幅、`---` 上下各留空行后直接列两列五项竖排表：左列项名、右列值，无「开工表」标题行，禁止横排五列）、进度句、最终答复骨架（相邻二级区块用独立一行 `---` 分隔，收尾拦截不合规） |
 | 取证（G3） | SKILL | A 免搜 / B 轻搜 / C 全搜；事实卡与免搜留痕 |
-| 委派（G4） | SKILL + 提示摘要 | 由 AI 按收益判断，不设默认或数量阈值；有真正独立可验收的分片、可并行的成批只读取证，或独立审查/多视角/跨轮调研确有价值时再派；小任务、强依赖不可拆、写域重叠或自己做更快可直做；仍保留委派格、一事一主、分工表与任务书、失败打回原 owner；委派格须当场写 派/不派（禁待定或先看主线再考虑，开工表格式门禁含语义校验）；同轮前 30 步每 3 步、之后每 15 步投委派复查锚（后段短版），有新分片当步派、不重发开工复述 |
+| 委派（G4） | SKILL + 提示摘要 | 由 AI 按收益判断，不设默认或数量阈值；有真正独立可验收的分片、可并行的成批只读取证，或独立审查/多视角/跨轮调研确有价值时再派；小任务、强依赖不可拆、写域重叠或自己做更快可直做；仍保留委派格、一事一主、分工表与任务书、失败打回原 owner；委派格须当场写 派/不派（禁待定或先看主线再考虑，开工表格式门禁含语义校验）；同轮前 18 步每 3 步、之后每 20 步投委派复查锚（后段短版），把可拆的只读取证/独立审查分出去加速，有新分片当步派、不重发开工复述 |
 | 验证（G5） | SKILL + 提示摘要 + 收尾门禁 | 测试/检查 exit code、回读、失败项恢复、收尾格式校验；收尾校验「验证证据」含硬可判定标记（命令+参数/exit code N/测试数 N/路径:行号），裸「通过/失败/全绿/工具名」不算，空泛「已验证」回注（只判形状不判真伪） |
 | 完成语义闭环 | SKILL + 提示摘要 + 规则锚 | 写最终答复前把「做完的标志」与用户本轮原话逐条比对验证证据，缺口补做或标 [待补]，不把未验证写成已完成；压缩后按记忆指针复核（grep 确认所指文件/行号），证据不足的指针不写进结论 |
 | 自决与提问 | 宿主 USER.md + 用户技能正本 | 判断权与口令由宿主 USER.md 与用户技能正本承载，插件不重复声明个人授权（2026-12-17 剥离）；占位符继续、提问卡与 pending 只用于四类例外；四类请示中的「不可逆」由插件给出判据：无备份且无法一句话恢复才算破坏，有备份/可重建/本轮产物/缓存临时清理不请示（2026-12-18 新增） |
@@ -32,7 +32,7 @@
 
 - workflow-gate 的宿主行在顶层全局注册，选择 `deep-ptc` 会话仍会收到提示摘要、每轮规则锚与 `turn-stopping`；它自带的 preset 是独立的「三段式工作流门面」，不等于 Deep PTC。
 - `lib/ptc.js` 导出宿主 `Config`（`@deepseek-ai/schemastery` 可选 peer）：`deepPtcAdaptation` 默认 `true`、声明 `.volatile()` 热更新。`deepPtcAdaptationEnabled()` 读字段，`isDeepPtcSession()` 先问 `agentPresets.presetForSession(session)`，无结果再读 `session.header.agentPreset`，命中 `deep-ptc` 才启用适配。
-- 开关开启且当前会话是 `deep-ptc` 时：提示摘要换用 PTC 专用进度口径并追加 `PTC_ADAPTATION_RULE`；每轮规则锚也追加同一约束：唯一直接入口是 `run_code`，四件套后的首个 tool call 就是它，程序内先 `await tools.todo_write(...)`，其他用 `tools.*`；`turn-anchor` 保留 step 1 规则锚与最终答复门禁，但 step≥2 不再追加本插件进度锚，交给 Deep PTC 原生提醒（委派复查锚独立于进度锚，按 §3 步点（前 30 步每 3 步、之后每 15 步）照投）；复述泄漏的续轮文案要求直接发真实的 `run_code`。
+- 开关开启且当前会话是 `deep-ptc` 时：提示摘要换用 PTC 专用进度口径并追加 `PTC_ADAPTATION_RULE`；每轮规则锚也追加同一约束：唯一直接入口是 `run_code`，四件套后的首个 tool call 就是它，程序内先 `await tools.todo_write(...)`，其他用 `tools.*`；`turn-anchor` 保留 step 1 规则锚与最终答复门禁，但 step≥2 不再追加本插件进度锚，交给 Deep PTC 原生提醒（委派复查锚独立于进度锚，按 §3 步点（前 18 步每 3 步、之后每 20 步）照投）；复述泄漏的续轮文案要求直接发真实的 `run_code`。
 - 预设主从（2026-12-16）：Deep PTC 适配开启且当前会话是 `deep-ptc` 时，`lib/index.js` 的 `workflowAuthorityFor({ deepPtc: true })` 在 order 10250 的授权段里只追加 `DEEP_PTC_PRIMARY_TEXT`（用户判断权与口令已于 2026-12-17 归位宿主 USER.md，插件不再给 `AUTHORITY_TEXT`）：workflow-gate 的流程、格式、判断权与委派规则为主，Deep PTC 的 persona 与工具说明为辅；Deep PTC 的 `run_code`/todo/skills/子代理/present/执行环境能力与不冲突纪律继续适用。明确让位的通用默认包括 `Plan by expected size` 的「>20 分钟先给计划并等批准」、`Understand what the user really wants` 的「不确定就问/早问/列选项/指令冲突先问谁赢」以及动手前先征求批准的建议；显式 `/plan` 仍按 plan mode，提问卡/确认卡只用于四类例外（偏好、不可逆、缺密钥、watchdog/常驻重启），已授权范围不重问。`lib/anchor-text.js` 的 `PTC_ADAPTATION_RULE` 同步加一句「workflow-gate 规则为主、Deep PTC persona 为辅，冲突以 workflow-gate 与 USER.md 为准，显式 /plan 除外」，随 guidance 与每轮规则锚进入 `deep-ptc` 会话。非 `deep-ptc` 与关闭适配时不追加 `DEEP_PTC_PRIMARY_TEXT`（用户判断权与口令由宿主 USER.md 承载，插件不注入）。`tests/ptc-adaptation.test.mjs` 新增主从/作用域/关闭适配回归；实测 guidancePtc 1739→1821（上限 1830）、anchorPtc 1318→1400（1410）、ptcRule 171→253（260），预算同步上调；CI 48 项全过。
 - 同一开关控制全局 `skills` 运行时注册 `workflow-gate`（`source: runtime`，内容读自 `skills/workflow-gate/SKILL.md`），监听 `loader/volatile-update` 动态注册/撤销。Deep PTC 因而能在目录发现并加载完整规则；workflow-gate preset 原有的 scoped `skill-filesystem` 继续保留，按作用域覆盖。关闭时撤销全局注册并回退普通提示、进度锚与通用续轮文案；非 `deep-ptc` 会话不受影响。
 - Web 设置页在 `client.js`：`ctx.locale` 注册中英文字典，`ctx.configForms.get('workflow-gate')` 订阅配置，`whileServed` 时通过 `settings.section` 注册「三段式工作流」页；开关用 `form.mutate([{op: 'set', path: ['deepPtcAdaptation'], value}], revision)` 原子保存，由宿主写 profile，插件不自行改 `cordis.patch.yml`；插件行在 Plugins 页可打开同一配置。
@@ -59,6 +59,12 @@
 - 规则锚、GUIDANCE 各带一句同义短句，完整修正骨架「过程」占位带同义提示；`finalFormatIssues` 不变。
 - 2026-12-15 实测（标题/横幅轻提醒改后）：SKILL raw 5250（上限 5270）、body 5165（5185）、guidance 1433/1604（1450/1620）、规则锚 968/1140（985/1160）、上一轮锚 1007（1025）、完整修正 375（385）；其余预算未动。
 
+## 开工复述锁模板（2026-12-25）
+
+- 背景：AI 有时不照模板复述、自己发散出一套自定义标题/字段，还把开工复述写成方案说明，耗时且不可控。原 `openingFormatIssues` 只验 `#` 开头、`>` 横幅、独立 `---`、两列五项表格结构，标题/横幅语义与五项值语义全靠文案，自创二级标题和「背景/方案/步骤」等自创字段均能通过。
+- 落地：四面统一「开工复述锁模板：# 话题（≤20 字）→ > 横幅 → 空行 → 独立 --- → 空行 → 两列五项竖排表、表后零正文；不自创字段/章节、不写开场白，只照抄模板并填值」；`lib/turn-anchor.js` 的 `openingFormatIssues` 新增首行 `#` 标题、次行 `>` 横幅、禁自创二级标题/章节、禁「背景/目标/方案/步骤/计划/范围/现状/问题/措施/风险/验收标准/实现思路/执行步骤/注意事项/说明」自创字段的拦截，且保留原有五项按序、非空、委派格语义与表后零正文校验。
+- 验证：tests/turn-anchor-guard.test.mjs 新增「opening restatement rejects self-invented headers and custom table labels」；tests/anchor-text.test.mjs 与 RULES_INVARIANTS 同步锁模板字面。
+
 ## 开工复述槽位轻定义
 
 - 正本在 `skills/workflow-gate/SKILL.md` §1：`# 标题` 写本轮话题、别把做法/结论搬上来（通常比横幅短），`> 横幅` 写这一轮要办成什么（要交的活或要解决的问题，不是结果；也别写成「时间 · 技能名 · 轮次」这类流水）；开工表五格沿用 §1 的字段说明（做完的标志/最大假设/技能/取证/委派）。只是轻提醒，不设字数门槛；开工表结构门禁不变。
@@ -75,12 +81,12 @@
 - 验证（2026-12-16）：`node tools/ci/check.mjs` exit 0，50/50 通过（新增 7 项：委派复查文案与步点、委派格语义拒绝与回注、PTC 第 3/6/9 步投递+同轮同步去重+不算进度锚、标准会话同样投递且规则锚每轮仅一次、收尾格式修正待回期间不投并在答复后恢复；空 claimed base 下复查锚/进度锚仍插入、下游克隆消息仍能定位）。提示面实测：guidance Std/Ptc 1546/1739、规则锚 Std/Ptc/上轮 1146/1318/1185、SKILL body/raw 5450/5535、委派复查锚 178；`tests/prompt-budget.test.mjs` 上限按实测上调（记于 CHANGELOG）。
 - 边界：仍是提示词级自检——插件不能读取模型是否真的复查、是否收到过子代理结果，也不按「本轮已派过」自动停投；只靠文案（已派不重派）+ 一事一主约束，未做行为对照实验。
 
-## 委派复查锚衰减（2026-12-17）
+## 委派复查锚衰减（2026-12-17；2026-12-25 调至 18/20 步）
 
 - 背景：上一版 `delegationRecheckDue` 固定每 3 步投到任意大步骤；第 171 步仍每 3 步等频提醒，边际价值接近零，还制造习惯性忽略。用户确认「你去修改即可」：把提醒随步数衰减、留低频兜底。
-- 步点（`lib/anchor-text.js`，2026-12-18 起文案净瘦身并承载最大假设复核：完整版 178→166、短版 136→130 字符）：`DELEGATION_RECHECK_DENSE_UNTIL=30`、`DELEGATION_RECHECK_SPARSE_EVERY=15`；前 30 步仍每 3 步（3、6、…、30，完整版），第 31 步起只在第 45、60、75… 步投短版。`delegationRecheckText(step)` 在 step>30 时返回短版：保留当步派（同条 todo_write 补派发/验收项、一事一主、已派不重派）、顺带复核最大假设、无则忽略、不硬凑、不重发开工复述与开工表；不再复述完整背景。投递 kind、内部通知判定、同轮同一步去重、`turn/end` 清理全部不变。
+- 步点（`lib/anchor-text.js`）：2026-12-17 定为 `DELEGATION_RECHECK_DENSE_UNTIL=30`、`DELEGATION_RECHECK_SPARSE_EVERY=15`；2026-12-25 按用户反馈「提醒过密、委派偏少」收紧为 `DELEGATION_RECHECK_DENSE_UNTIL=18`、`DELEGATION_RECHECK_SPARSE_EVERY=20`：前 18 步每 3 步（3、6、…、18，完整版），第 19 步起只在第 38、58、78… 步投短版（100 步内由 16 次降为 10 次），并在完整版/规则锚/摘要明确「把可拆的只读取证/独立审查分出去加速」。`delegationRecheckText(step)` 在 step>18 时返回短版：保留当步派（同条 todo_write 补派发/验收项、一事一主、已派不重派）、顺带复核最大假设、无则忽略、不硬凑、不重发开工复述与开工表；不再复述完整背景。投递 kind、内部通知判定、同轮同一步去重、`turn/end` 清理全部不变。
 - 不做「写不派即停投」的状态开关：口头承诺不可验证，开了等于提前解除提醒；新分片也可能在后段才出现。也不按 todo/文件事件补投完整版（pre-step 输入没有稳定的阶段边界信号），只用确定的步数表保底。
-- 同步：`skills/workflow-gate/SKILL.md` §3、GUIDANCE 与规则锚（`lib/anchor-text.js`）、README、CHANGELOG；`tests/anchor-text.test.mjs` 覆盖 1..120 的步点表、30 步仍为完整版、45 步短版更短且保留要点、三处规则文案；`tests/turn-anchor-guard.test.mjs` 覆盖第 30/45 步投递与第 33/44/46 步不投；`tests/prompt-budget.test.mjs` 按实测上调并加短版预算。
+- 同步：`skills/workflow-gate/SKILL.md` §3、GUIDANCE 与规则锚（`lib/anchor-text.js`）、README、CHANGELOG；`tests/anchor-text.test.mjs` 覆盖 1..100 的步点表、18 步仍为完整版、38 步短版更短且保留要点、三处规则文案；`tests/turn-anchor-guard.test.mjs` 覆盖第 18/38 步投递与第 37/44/46 步不投；`tests/prompt-budget.test.mjs` 按实测上调并加短版预算。
 - 实测预算（2026-12-17）：guidanceStd 1563、guidancePtc 1838、anchorStd 1163、anchorPtc 1417、anchorPrev 1202、skillRaw 5586、skillBody 5501；`delegationRecheck` 178 未变，新增 `delegationRecheckBrief` 136；步点表断言含第 171 步不投。
 - 验证（2026-12-17）：`node tools/ci/check.mjs` exit 0，tests 50 / pass 50 / fail 0，facade、links、docs index、assets、syntax 全过；定向 `node --test tests/anchor-text.test.mjs tests/turn-anchor-guard.test.mjs tests/prompt-budget.test.mjs` 亦 exit 0。
 
