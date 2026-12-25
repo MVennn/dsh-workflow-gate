@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { OPENING_TABLE_LITERAL, COMPACT_RULES, FINAL_SECTION_TITLES, FINAL_SKELETON_LITERAL, finalFormatIssues } from '../lib/anchor-text.js';
-import { WORKFLOW_GUIDANCE } from '../lib/index.js';
+import { anchorText, OPENING_TABLE_LITERAL, COMPACT_RULES, FINAL_SECTION_TITLES, FINAL_SKELETON_LITERAL, finalFormatIssues } from '../lib/anchor-text.js';
+import { GATES, tagged } from '../lib/rules-manifest.js';
+import { WORKFLOW_GUIDANCE, COMPACT_HEADER } from '../lib/index.js';
 
 // 交接 §继续优化 第 1 项：SKILL 正本与紧凑摘要/格式门禁的逐字契约。
 // 任一面的模板字段、分隔行或骨架顺序漂移，CI 立即失败；不改 persona 预算。
@@ -23,6 +24,15 @@ test('G5 final skeleton order is single-sourced across SKILL, compact summary an
   const titles = [...skeletonLine.split('；')[0].matchAll(/## ([^`（]+)/g)].map((m) => m[1].trim().replace(/`.*$/, ''));
   assert.deepEqual(titles, FINAL_SECTION_TITLES, 'SKILL G5 skeleton drifted from FINAL_SECTION_TITLES');
   assert.ok(COMPACT_RULES.includes(FINAL_SKELETON_LITERAL), 'compact summary drifted from FINAL_SECTION_TITLES');
+  assert.ok(COMPACT_HEADER.includes(FINAL_SKELETON_LITERAL), 'COMPACT_HEADER drifted from FINAL_SECTION_TITLES');
+  const yaml = readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8');
+  const personaBlock = yaml.split(/\r?\n/).filter((l) => /^ {16}/.test(l)).map((l) => l.slice(16)).join('\n');
+  assert.ok(personaBlock.includes(FINAL_SKELETON_LITERAL), 'persona prefix drifted from FINAL_SECTION_TITLES');
+  const anchor = anchorText(1, '');
+  const anchorLine = anchor.split(/\r?\n/).find((l) => l.startsWith(tagged(GATES.FINALIZE) + ' 收尾：'));
+  assert.ok(anchorLine, 'rule anchor G5 line missing');
+  const anchorSkeleton = [...anchorLine.matchAll(/## ([^`（；→]+)/g)].map((m) => m[1].trim());
+  assert.deepEqual(anchorSkeleton, FINAL_SECTION_TITLES, 'rule anchor drifted from FINAL_SECTION_TITLES');
   const issues = finalFormatIssues('# 话题\n\n> 横幅\n\n---\n\n## 结论与改动\nx\n\n---\n\n## 验证证据\nx', { requireSections: true });
   assert.ok(issues.some((msg) => msg.includes('顺序：' + FINAL_SKELETON_LITERAL)), 'format gate order drifted from FINAL_SECTION_TITLES');
 });
