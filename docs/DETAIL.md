@@ -34,6 +34,8 @@ SKILL 字面逐字契约（2026-12-25）：`lib/anchor-text.js` 的 `OPENING_TAB
 
 预算与 persona 前缀单一源（2026-12-25）：`lib/anchor-text.js` 的 `PROMPT_BUDGETS` 是 17 个注入面字符上限的唯一定义，`tests/prompt-budget.test.mjs` 直接消费并断言键集与 measured 对齐；`PERSONA_PREFIX` 由 `PERSONA_PREFIX_HEAD` + `COMPACT_RULES` 派生，`cordis.patch.yml` persona prefix 与 `tools/ci/check.mjs` 逐字对账；`FULL_FINAL_SKELETON` 与 `finalFormatIssues` 顺序报错由 `FINAL_SECTION_TITLES` / `FINAL_SKELETON_LITERAL` 派生。注入文案逐字不变，仅消除手抄副本与漏同步风险。
 
+格式守卫与候选清空（2026-12-26）：`lib/format-guards.js` 是开工/收尾格式纯逻辑与一次性模板回注的单一实现，`OPENING_FIELDS` 从 `OPENING_TABLE_LITERAL` 派生，`FULL/LIGHT_FINAL_SKELETON` 从 `FINAL_SECTION_TITLES` 派生，`lib/turn-anchor.js` 仅保留薄包装导出与宿主状态机；`tests/skill-compact-contract.test.mjs` 补齐 G2/G4/G5 多面逐字契约，`tests/prompt-budget.test.mjs` 修正 `planMode` 截断并纳入 `authorityPtc`（`PROMPT_BUDGETS` 18 键），`tools/ci/check.mjs` 增加不可逆判据对齐门禁。预算核算结论：G2/G4/G5 长段正文运行时化不可行，按候选原文改以补逐字契约断言结案。
+
 规则锚 G5 骨架单一源（2026-12-25）：`lib/anchor-text.js` 的 `FULL_FINAL_SKELETON_HEAD` 由 `FINAL_SECTION_TITLES` 派生，`anchorText` G5 行直接消费（逐行注记置于骨架末尾）；`finalFormatIssues` 的四段标题-正则配对同为 `FINAL_SECTION_TITLES.map` 派生。`tests/skill-compact-contract.test.mjs` 与 `tools/ci/check.mjs` 新增骨架源与消费断言，防止改标题时漏改规则锚。
 
 ## Deep PTC 适配与设置开关

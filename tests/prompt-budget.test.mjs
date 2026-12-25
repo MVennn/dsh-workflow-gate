@@ -3,14 +3,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { workflowGuidanceFor } from '../lib/index.js';
 import { anchorText, progressText, finalRepairText, TODO_CONFIRM_RULE, PTC_ADAPTATION_RULE, delegationRecheckText, PROMPT_BUDGETS, PERSONA_PREFIX } from '../lib/anchor-text.js';
+import { DEEP_PTC_PRIMARY_TEXT } from '../lib/index.js';
 
-function yamlScalar(file, marker) {
+function yamlScalar(file, marker, stopPattern) {
   const lines = readFileSync(new URL(file, import.meta.url), 'utf8').split(/\r?\n/);
   const at = lines.findIndex((line) => marker.test(line));
   assert.ok(at >= 0 && at + 1 < lines.length, 'YAML block scalar marker must exist: ' + marker);
   const indent = (lines[at + 1].match(/^\s*/) || [''])[0].length;
   const out = [];
   for (let i = at + 1; i < lines.length; i++) {
+    if (stopPattern && stopPattern.test(lines[i])) break;
     if (!lines[i].trim()) { out.push(''); continue; }
     if ((lines[i].match(/^\s*/) || [''])[0].length < indent) break;
     out.push(lines[i].slice(indent));
@@ -26,7 +28,8 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
     guidanceStd: workflowGuidanceFor({ deepPtc: false }).length,
     guidancePtc: workflowGuidanceFor({ deepPtc: true }).length,
     persona: yamlScalar('../cordis.patch.yml', /^\s+prefix: \|-/).length,
-    planMode: yamlScalar('../cordis.patch.yml', /^\s+section: \|/).length,
+    planMode: yamlScalar('../cordis.patch.yml', /^\s+section: \|/, /^\s*- id: /).trim().length,
+    authorityPtc: DEEP_PTC_PRIMARY_TEXT.length,
     anchorStd: anchorText(1, '').length,
     anchorPtc: anchorText(1, '', { deepPtc: true }).length,
     anchorPrev: anchorText(1, prev).length,

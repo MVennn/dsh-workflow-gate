@@ -1,5 +1,7 @@
 # Changelog
 
+- 维护性优化：清空交接积压候选（2026-12-26）：`lib/format-guards.js` 抽出开工/收尾格式纯逻辑与一次性模板回注，`lib/turn-anchor.js` 仅薄包装导出；`OPENING_FIELDS` 由 `OPENING_TABLE_LITERAL` 派生并补 G2/G4/G5 逐字契约断言（含 `finalRepairText`、`WORKFLOW_GUIDANCE`、`PERSONA_PREFIX` 与复查步点）；修复 `tests/prompt-budget.test.mjs` 的 `planMode` 截断口径并新增 `authorityPtc` 预算与「不可逆」判据对齐门禁；预算核算确认 G2/G4/G5 长段正文运行时化不可行，两份交接候选清单标为历史已清空。
+
 - 维护性优化：规则锚 G5 骨架单一来源（2026-12-25）：`lib/anchor-text.js` 新增 `FULL_FINAL_SKELETON_HEAD`（由 `FINAL_SECTION_TITLES` 派生），`anchorText` 的 G5 行直接消费，并将 `finalFormatIssues` 四段标题-正则配对改为由 `FINAL_SECTION_TITLES.map` 派生；`tests/skill-compact-contract.test.mjs` 与 `tools/ci/check.mjs` 新增骨架源与消费断言。注入文案仅把「结论与改动」后的逐行注记移到骨架末尾（首段逐行 路径:行号 + exit code），顺序与语义不变，预算更省（anchorStd -2、anchorPtc -2）。
 
 - 维护性优化：预算上限与 persona 前缀单一来源（2026-12-25）：`lib/anchor-text.js` 新增 `PROMPT_BUDGETS`、`PERSONA_PREFIX_HEAD` 与 `PERSONA_PREFIX`，`tests/prompt-budget.test.mjs` 与 `tools/ci/check.mjs` 直接消费；`FULL_FINAL_SKELETON` 与 `finalFormatIssues` 的顺序报错统一由 `FINAL_SECTION_TITLES` / `FINAL_SKELETON_LITERAL` 派生；CI 新增预算源断言。只改内部常量与断言，注入文案逐字不变，67/67 通过。
