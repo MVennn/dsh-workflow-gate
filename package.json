@@ -46,7 +46,7 @@
   ],
   "scripts": {
     "check": "node tools/ci/check.mjs",
-    "test": "node --test tests/validate.test.mjs tests/anchor-text.test.mjs tests/turn-anchor-guard.test.mjs tests/ptc-adaptation.test.mjs tests/message-id.test.mjs tests/final-format.test.mjs tests/prompt-budget.test.mjs"
+    "test": "node --test tests/validate.test.mjs tests/anchor-text.test.mjs tests/turn-anchor-guard.test.mjs tests/ptc-adaptation.test.mjs tests/message-id.test.mjs tests/final-format.test.mjs tests/prompt-budget.test.mjs tests/state-lifecycle.test.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/schemastery": "^3.18.4"

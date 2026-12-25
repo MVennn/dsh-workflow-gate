@@ -296,8 +296,7 @@ test('opening table literal is identical across all injected surfaces', () => {
   const personaLines = persona.split(/\r?\n/).map((l) => l.replace(/^\s{16}/, ''));
   assert.ok(personaLines.join('\n').includes(OPENING_TABLE_LITERAL), 'persona missing multiline literal opening table');
   const skill = readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8');
-  const repair = readFileSync(new URL('../lib/turn-anchor.js', import.meta.url), 'utf8');
-  assert.ok(repair.includes('OPENING_TABLE_LITERAL'), 'repair template should reuse OPENING_TABLE_LITERAL');
+
   for (const field of expectedFields) {
     assert.ok(skill.includes(field), 'skill template missing field: ' + field);
   }

@@ -5,13 +5,15 @@ import { spawnSync } from "node:child_process";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const README_SECTIONS = ["这是什么", "环境要求", "安装", "效果", "卸载", "备用模式（CDP）", "反馈", "免责声明", "开源鸣谢", "许可证"];
+const TEST_FILES = readdirSync(join(ROOT, "tests"))
+  .filter((f) => f.endsWith(".test.mjs")).sort().map((f) => "tests/" + f);
 const REQUIRED_FILES = [
   "package.json", "cordis.patch.yml", "lib/index.js", "skills/workflow-gate/SKILL.md",
   "README.md", "LICENSE", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "NOTICE.md",
   "docs/README.md", "docs/DETAIL.md", "assets/icon.svg", "assets/icon.png", "assets/icon.ico",
   "assets/logo.png", "assets/social-preview.png", ".github/workflows/ci.yml",
   ".github/ISSUE_TEMPLATE/bug_report.yml", ".github/ISSUE_TEMPLATE/feature_request.yml",
-  ".github/ISSUE_TEMPLATE/config.yml", "tools/ci/check.mjs", "tests/validate.test.mjs", "tests/anchor-text.test.mjs", "tests/turn-anchor-guard.test.mjs", "tests/ptc-adaptation.test.mjs", "tests/message-id.test.mjs", "tests/final-format.test.mjs", "tests/prompt-budget.test.mjs", "lib/turn-anchor.js", "lib/anchor-text.js", "lib/ptc.js", "client.js", "locale/en.json", "locale/zh.json"
+  ".github/ISSUE_TEMPLATE/config.yml", "tools/ci/check.mjs", ...TEST_FILES, "lib/turn-anchor.js", "lib/anchor-text.js", "lib/ptc.js", "lib/rules-manifest.js", "client.js", "locale/en.json", "locale/zh.json"
 ];
 
 function read(rel) { return readFileSync(join(ROOT, rel), "utf8"); }
@@ -131,7 +133,7 @@ export function checkFacade() {
 function main() {
   const errors = checkFacade();
   for (const e of errors) console.error("[ci] " + e);
-  const test = spawnSync(process.execPath, ["--test", "tests/validate.test.mjs", "tests/anchor-text.test.mjs", "tests/turn-anchor-guard.test.mjs", "tests/ptc-adaptation.test.mjs", "tests/message-id.test.mjs", "tests/final-format.test.mjs", "tests/prompt-budget.test.mjs"], { cwd: ROOT, stdio: "inherit" });
+  const test = spawnSync(process.execPath, ["--test", ...TEST_FILES], { cwd: ROOT, stdio: "inherit" });
   if (test.status !== 0) console.error("[ci] tests failed with exit " + test.status);
   if (errors.length || test.status !== 0) process.exit(1);
   console.log("[ci] OK — facade, links, docs index, assets, syntax and tests are clean");
