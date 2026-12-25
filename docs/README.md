@@ -4,6 +4,7 @@
 - [../README.md](../README.md)：安装、效果、卸载与门面说明（中文）。
 - [../CONTRIBUTING.md](../CONTRIBUTING.md)：本地校验与提交约定。
 - [../CHANGELOG.md](../CHANGELOG.md)：版本记录。
+- [release-notes/0.3.7.md](release-notes/0.3.7.md)：0.3.7 Release 说明。
 - [release-notes/0.3.6.md](release-notes/0.3.6.md)：0.3.6 Release 说明。
 - [HANDOFF-2026-12-25.md](HANDOFF-2026-12-25.md)：紧凑规则单一来源优化后的宿主验证与继续优化交接提示词。
 - [HANDOFF-2026-12-26.md](HANDOFF-2026-12-26.md)：G5 骨架单一来源派生与宿主重启后注入验收测试交接提示词。
