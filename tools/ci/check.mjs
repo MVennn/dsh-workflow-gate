@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { COMPACT_RULES } from "../../lib/anchor-text.js";
+import { COMPACT_RULES, PERSONA_PREFIX } from "../../lib/anchor-text.js";
 import { COMPACT_HEADER } from "../../lib/index.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -84,7 +84,7 @@ export function checkFacade() {
       if (indent < blockIndent) fail("cordis.patch.yml persona prefix line " + (i + 1) + " is under-indented (" + indent + " < " + blockIndent + ")");
       personals.push(patchLines[i].slice(blockIndent));
     }
-    const expectedPersona = "按 workflow-gate 技能：开工复述锁模板 # 话题→> 横幅→独立 ---→两列五项竖排开工表，表后零正文；不自创字段、不写开场白，调工具。\n" + COMPACT_RULES;
+    const expectedPersona = PERSONA_PREFIX;
     if (personals.join("\n") !== expectedPersona) fail("cordis.patch.yml persona prefix must be generated from lib/anchor-text.js COMPACT_RULES");
   }
   if (!COMPACT_HEADER.includes(COMPACT_RULES)) fail("lib/index.js COMPACT_HEADER must share lib/anchor-text.js COMPACT_RULES");
@@ -139,6 +139,10 @@ export function checkFacade() {
 
 function main() {
   const errors = checkFacade();
+  const budgetTest = read("tests/prompt-budget.test.mjs");
+  if (!/Object\.entries\(PROMPT_BUDGETS\)/.test(budgetTest) || /const budgets =/.test(budgetTest)) {
+    errors.push("tests/prompt-budget.test.mjs must consume lib/anchor-text.js PROMPT_BUDGETS as the single budget source");
+  }
   for (const e of errors) console.error("[ci] " + e);
   const test = spawnSync(process.execPath, ["--test", ...TEST_FILES], { cwd: ROOT, stdio: "inherit" });
   if (test.status !== 0) console.error("[ci] tests failed with exit " + test.status);

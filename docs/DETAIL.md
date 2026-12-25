@@ -32,6 +32,8 @@ SKILL 字面逐字契约（2026-12-25）：`lib/anchor-text.js` 的 `OPENING_TAB
 
 四副本一致性安全网：tests/anchor-text.test.mjs 的 RULES_INVARIANTS 是机器可读的规则要点清单（每条要点 = id + 四个注入面 skill/anchor/guidance/persona 各自的可命中 needle；persona 预算极小，其不负责的要点记为 null 跳过）。一个测试遍历清单，断言每条要点在每个被约束的面上都能命中，并双向断言 persona 与每个面都被至少一条规则覆盖。改规则时改清单 + 各面文案，测试兜底防「正本改了锚没改」漂移。注意区分：本轮已完成的「阶段二单一源」只统一编号语义、「阶段三漂移检测」校验 SKILL 编号；但「全文案运行时生成/构建期漂移检测」（把四面的完整措辞也做成单一源自动派生）因四面格式/宿主各异、字符余量 <40 暂不做。当前靠清单安全网 + 字符预算测试（prompt-budget.test.mjs）双重防漂移。
 
+预算与 persona 前缀单一源（2026-12-25）：`lib/anchor-text.js` 的 `PROMPT_BUDGETS` 是 17 个注入面字符上限的唯一定义，`tests/prompt-budget.test.mjs` 直接消费并断言键集与 measured 对齐；`PERSONA_PREFIX` 由 `PERSONA_PREFIX_HEAD` + `COMPACT_RULES` 派生，`cordis.patch.yml` persona prefix 与 `tools/ci/check.mjs` 逐字对账；`FULL_FINAL_SKELETON` 与 `finalFormatIssues` 顺序报错由 `FINAL_SECTION_TITLES` / `FINAL_SKELETON_LITERAL` 派生。注入文案逐字不变，仅消除手抄副本与漏同步风险。
+
 ## Deep PTC 适配与设置开关
 
 - workflow-gate 的宿主行在顶层全局注册，选择 `deep-ptc` 会话仍会收到提示摘要、每轮规则锚与 `turn-stopping`；它自带的 preset 是独立的「三段式工作流门面」，不等于 Deep PTC。

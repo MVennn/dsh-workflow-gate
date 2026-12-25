@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { workflowGuidanceFor } from '../lib/index.js';
-import { anchorText, progressText, finalRepairText, TODO_CONFIRM_RULE, PTC_ADAPTATION_RULE, delegationRecheckText } from '../lib/anchor-text.js';
+import { anchorText, progressText, finalRepairText, TODO_CONFIRM_RULE, PTC_ADAPTATION_RULE, delegationRecheckText, PROMPT_BUDGETS, PERSONA_PREFIX } from '../lib/anchor-text.js';
 
 function yamlScalar(file, marker) {
   const lines = readFileSync(new URL(file, import.meta.url), 'utf8').split(/\r?\n/);
@@ -69,14 +69,12 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
   // 上限按实测上调至 1690/1960/1330/1600/1370/360（记于 CHANGELOG/DETAIL）。
   // 2026-12-17 注入面恢复 G1-G5 编号：GUIDANCE 条目1补 G2、规则锚五段加 [G1]..[G5]。
   // 实剥离 AUTHORITY_TEXT 后实测 guidanceStd 1494 / guidancePtc 1769、anchorStd 1105 / anchorPtc 1359 / anchorPrev 1144，均在上限内，上限不动（字符预算冻结）。
-  const budgets = {
-    guidanceStd: 1690, guidancePtc: 1960, persona: 365, planMode: 1750,
-    anchorStd: 1330, anchorPtc: 1600, anchorPrev: 1370, progress: 150, progressSilent: 165,
-    todo: 77, ptcRule: 260, repairLight: 170, repairFull: 385, skillRaw: 5900, skillBody: 5820,
-    delegationRecheck: 170, delegationRecheckBrief: 135,
-  };
-  for (const [key, max] of Object.entries(budgets)) {
+  assert.ok(Object.keys(measured).length === Object.keys(PROMPT_BUDGETS).length,
+    'PROMPT_BUDGETS keys must cover every measured prompt surface');
+  for (const [key, max] of Object.entries(PROMPT_BUDGETS)) {
     assert.ok(measured[key] > 0 && measured[key] <= max, key + ' prompt grew past budget: ' + measured[key] + ' > ' + max);
   }
   assert.ok(measured.skillBody < measured.skillRaw, 'runtime skill body should omit frontmatter');
+  assert.equal(yamlScalar('../cordis.patch.yml', /^\s+prefix: \|-/), PERSONA_PREFIX,
+    'cordis.patch.yml persona prefix must equal PERSONA_PREFIX');
 });
