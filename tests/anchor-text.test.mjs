@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { anchorText, progressText, finalRepairText, TODO_CONFIRM_RULE, delegationRecheckText, delegationRecheckDue, DELEGATION_RECHECK_FIRST, DELEGATION_RECHECK_EVERY, DELEGATION_RECHECK_DENSE_UNTIL, DELEGATION_RECHECK_SPARSE_EVERY } from '../lib/anchor-text.js';
+import { anchorText, progressText, finalRepairText, TODO_CONFIRM_RULE, OPENING_TABLE_LITERAL, delegationRecheckText, delegationRecheckDue, DELEGATION_RECHECK_FIRST, DELEGATION_RECHECK_EVERY, DELEGATION_RECHECK_DENSE_UNTIL, DELEGATION_RECHECK_SPARSE_EVERY } from '../lib/anchor-text.js';
 import { WORKFLOW_GUIDANCE } from '../lib/index.js';
 import { GATES, GATE_IDS, tagged, plain, SKILL_GATE_HEADINGS, SKILL_SKILL_FIELD } from '../lib/rules-manifest.js';
 
@@ -278,6 +278,25 @@ test('rules-invariants: every core rule is present on every injected surface', (
   assert.ok(RULES_INVARIANTS.some(r => r.surfaces.persona !== null), 'persona must be covered');
   for (const name of Object.keys(surfaces)) {
     assert.ok(RULES_INVARIANTS.some(r => r.surfaces[name] !== null), name + ' has no invariant');
+  }
+});
+
+test('opening table literal is identical across all injected surfaces', () => {
+  const expectedFields = ['| 项 | 值 |', '| 做完的标志 |', '| 最大假设 |', '| 技能 |', '| 取证 |', '| 委派 |'];
+  assert.equal(OPENING_TABLE_LITERAL, expectedFields.join(' / '));
+  const surfaces = {
+    anchor: anchorText(1, ''),
+    guidance: WORKFLOW_GUIDANCE,
+    persona: readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8'),
+  };
+  for (const [name, text] of Object.entries(surfaces)) {
+    assert.ok(text.includes(OPENING_TABLE_LITERAL), name + ' missing literal opening table: ' + OPENING_TABLE_LITERAL);
+  }
+  const skill = readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8');
+  const repair = readFileSync(new URL('../lib/turn-anchor.js', import.meta.url), 'utf8');
+  assert.ok(repair.includes('OPENING_TABLE_LITERAL'), 'repair template should reuse OPENING_TABLE_LITERAL');
+  for (const field of expectedFields) {
+    assert.ok(skill.includes(field), 'skill template missing field: ' + field);
   }
 });
 

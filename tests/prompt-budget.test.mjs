@@ -63,10 +63,12 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
   // 2026-12-25 开工复述锁模板 + 委派拆分加速 + 复查锚衰减至前 18 步/每 20 步：
   // guidanceStd 1600 / guidancePtc 1867 / anchorStd 1284+ / anchorPtc 1552+ / anchorPrev 1323，
   // SKILL raw 5836 / body 5752，delegationRecheck 162 / brief 129（第 38 步）；上限按实测上调（记于 CHANGELOG/DETAIL）。
+  // 2026-12-25 四项提示面注入五项字面模板（| 项 | 值 | / 做完的标志 / 最大假设 / 技能 / 取证 / 委派），persona 携带字面模板：
+  // guidanceStd 1646 / guidancePtc 1913 / anchorStd 1297 / anchorPtc 1565 / anchorPrev 1336 / persona 338，上限按实测上调至 1650/1920/340（记于 CHANGELOG/DETAIL）。
   // 2026-12-17 注入面恢复 G1-G5 编号：GUIDANCE 条目1补 G2、规则锚五段加 [G1]..[G5]。
   // 实剥离 AUTHORITY_TEXT 后实测 guidanceStd 1494 / guidancePtc 1769、anchorStd 1105 / anchorPtc 1359 / anchorPrev 1144，均在上限内，上限不动（字符预算冻结）。
   const budgets = {
-    guidanceStd: 1610, guidancePtc: 1880, persona: 300, planMode: 1750,
+    guidanceStd: 1650, guidancePtc: 1920, persona: 340, planMode: 1750,
     anchorStd: 1300, anchorPtc: 1570, anchorPrev: 1340, progress: 150, progressSilent: 165,
     todo: 77, ptcRule: 260, repairLight: 170, repairFull: 385, skillRaw: 5900, skillBody: 5820,
     delegationRecheck: 170, delegationRecheckBrief: 135,
