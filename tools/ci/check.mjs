@@ -2,6 +2,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { COMPACT_RULES } from "../../lib/anchor-text.js";
+import { COMPACT_HEADER } from "../../lib/index.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const README_SECTIONS = ["这是什么", "环境要求", "安装", "效果", "卸载", "备用模式（CDP）", "反馈", "免责声明", "开源鸣谢", "许可证"];
@@ -75,12 +77,17 @@ export function checkFacade() {
   if (personaStart < 0 || personaEnd < 0) fail("cordis.patch.yml missing persona prefix block or following agent-instructions entry");
   else {
     const blockIndent = patchLines[personaStart].match(/^\s*/)[0].length + 2;
+    const personals = [];
     for (let i = personaStart + 1; i < personaEnd; i++) {
       if (!patchLines[i].trim()) continue;
       const indent = patchLines[i].match(/^\s*/)[0].length;
       if (indent < blockIndent) fail("cordis.patch.yml persona prefix line " + (i + 1) + " is under-indented (" + indent + " < " + blockIndent + ")");
+      personals.push(patchLines[i].slice(blockIndent));
     }
+    const expectedPersona = "按 workflow-gate 技能：开工复述锁模板 # 话题→> 横幅→独立 ---→两列五项竖排开工表，表后零正文；不自创字段、不写开场白，调工具。\n" + COMPACT_RULES;
+    if (personals.join("\n") !== expectedPersona) fail("cordis.patch.yml persona prefix must be generated from lib/anchor-text.js COMPACT_RULES");
   }
+  if (!COMPACT_HEADER.includes(COMPACT_RULES)) fail("lib/index.js COMPACT_HEADER must share lib/anchor-text.js COMPACT_RULES");
   if (!/^---[\s\S]*?name:\s*workflow-gate/m.test(read("skills/workflow-gate/SKILL.md"))) fail("skill frontmatter name must be workflow-gate");
   if (exists("README.zh.md")) fail("README.zh.md must stay removed; README.md is the single Chinese storefront");
 

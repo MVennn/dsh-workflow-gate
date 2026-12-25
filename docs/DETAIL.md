@@ -26,6 +26,8 @@
 
 编号可追溯：五门 G1–G5 的编号标签落在两个注入面——lib/index.js 的 GUIDANCE（摘要：条目1=G2 开工复述/分档、条目2=G1 技能/G3 取证、条目3=G4 委派、条目5=G5 收尾；条目4 进度句不属门禁）与 lib/anchor-text.js 每轮规则锚（五段各带 [G1]..[G5] 前缀）。正本 SKILL.md 各门标题与技能字段本就带编号。cordis.patch.yml persona 不带编号（预算余量小）。tests/anchor-text.test.mjs 断言两处注入面均含 G1–G5 且 G2 显式出现。字符预算冻结：本轮加编号后实测仍在上限内，不为编号上调上限或砍门禁措辞。
 
+紧凑摘要单一源（2026-12-25）：`lib/anchor-text.js` 的 `COMPACT_RULES` 是开工表模板、进度句、todo 完成即确认与最终答复摘要的唯一字面来源（内部复用 `OPENING_TABLE_LITERAL`、`TODO_CONFIRM_RULE`）；`lib/index.js` 的 `COMPACT_HEADER` 与 `cordis.patch.yml` 的 persona `prefix` 均直接拼接它，`tools/ci/check.mjs` 逐字断言两者与源常量一致。此前 persona 与注入摘要各持一份手抄副本，改规则易漏同步；现在 CI 兜底。预算同步收窄：guidanceStd 1689→1607、guidancePtc 1956→1874，persona 359 不变。
+
 四副本一致性安全网：tests/anchor-text.test.mjs 的 RULES_INVARIANTS 是机器可读的规则要点清单（每条要点 = id + 四个注入面 skill/anchor/guidance/persona 各自的可命中 needle；persona 预算极小，其不负责的要点记为 null 跳过）。一个测试遍历清单，断言每条要点在每个被约束的面上都能命中，并双向断言 persona 与每个面都被至少一条规则覆盖。改规则时改清单 + 各面文案，测试兜底防「正本改了锚没改」漂移。注意区分：本轮已完成的「阶段二单一源」只统一编号语义、「阶段三漂移检测」校验 SKILL 编号；但「全文案运行时生成/构建期漂移检测」（把四面的完整措辞也做成单一源自动派生）因四面格式/宿主各异、字符余量 <40 暂不做。当前靠清单安全网 + 字符预算测试（prompt-budget.test.mjs）双重防漂移。
 
 ## Deep PTC 适配与设置开关

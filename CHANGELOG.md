@@ -1,5 +1,7 @@
 # Changelog
 
+- 紧凑摘要单一来源与同步门禁（2026-12-25）：`lib/anchor-text.js` 新增 `COMPACT_RULES`（由 `OPENING_TABLE_LITERAL` 与 `TODO_CONFIRM_RULE` 派生）；`lib/index.js` 的 `COMPACT_HEADER` 与 `cordis.patch.yml` persona `prefix` 均由该常量生成，去掉两处手抄的规则与模板重复；`tools/ci/check.mjs` 新增逐字同步断言，改动源常量后 persona 或摘要漂移即失败。注入预算反而收窄：guidanceStd 1689→1607、guidancePtc 1956→1874、persona 359→359，对外规则语义不变。`node tools/ci/check.mjs` exit 0，64/64 通过。
+
 - 开工复述单行化复发修复（2026-12-25）：① `OPENING_TABLE_LITERAL` 统一补齐 Markdown 分隔行 `| --- | --- |`（7 行），四个注入面与 SKILL 模板逐字一致，措辞显式禁止「压成单行、横排五列、省略分隔行」；② `lib/turn-anchor.js` 新增 `openingRepairText()` 与 `turn-stopping` 一次性模板回注（source kind `plugin:workflow-gate:opening-format`），格式错时只回注唯一模板字面量、不要求重发整段复述或重做已完成工具调用，每会话最多一次，其后静默审计；③ 同步 `tests/anchor-text.test.mjs`、`tests/prompt-budget.test.mjs`、`tests/turn-anchor-guard.test.mjs`、README/DETAIL/SKILL 与预算实测（guidanceStd 1689 / guidancePtc 1956 / anchorStd 1326 / anchorPtc 1594 / anchorPrev 1365 / persona 359）。`node tools/ci/check.mjs` exit 0，64/64 通过。
 
 - 稳定性与维护性收敛（2026-12-25）：① 会话状态统一按 `sessionKey` 读写与 `turn/end` 清理，兼容数字 id，避免对象身份变化导致 `turns` 等 Map 永不清理；② 状态上限由「满 200 整表 clear」改为 FIFO 淘汰最旧一条，委派复查 stamp 独立于易清零的 `turns`，不再误伤其他活跃会话；③ 自动续轮通知 `plugin:workflow-gate:turn-stopping` 纳入 `isInternalNotice`，不再污染静默/进度计数；④ 删除已死的 `openingRepairTurns`、`claimOpeningRepair`（历史版 `OPENING_REPAIR_TEMPLATE` 已在前一版移除），`OPENING_TABLE_LITERAL` 仍由锚点与 GUIDANCE 共用；⑤ CI 自动发现 `tests/*.test.mjs` 并核对 `lib/rules-manifest.js`，新增 `tests/validate.test.mjs` 的 SKILL 关键锚点断言与 `tests/state-lifecycle.test.mjs` 的 4 条状态回归；对外规则语义与格式不变。node tools/ci/check.mjs exit 0，64/64 通过。
