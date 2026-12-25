@@ -1,5 +1,6 @@
 # Changelog
 
+- 开工复述重复与后台静默校验（2026-12-25）：`lib/turn-anchor.js` 移除 `opening-format` 可见格式修正回注与重发开工表指令，`turn-stopping`、`agent/pre-step` 与 `turn/end` 对格式异常仅在后台审计，会话统一只收一次「复述后自动续轮」提示；最终答复格式门禁保持不变。`tests/turn-anchor-guard.test.mjs` 同步 58/58 回归；`node tools/ci/check.mjs` exit 0。
 - 开工复述锁模板与委派拆分加速（2026-12-25）：① G2 四面统一「# 话题（≤20 字）→ > 横幅 → 空行 → 独立 --- → 空行 → 两列五项竖排表、表后零正文；不自创字段/章节、不写开场白，照抄模板填值」，`lib/turn-anchor.js` 的 `openingFormatIssues` 新增首行 `#`、次行 `>`、禁自创二级标题/章节、禁常见自创字段标签的门禁；② G4 强化「先扫一遍能否拆出 2 路以上独立分片」「把可拆的只读取证/独立审查分出去加速」，委派复查锚由前 30 步每 3 步、之后每 15 步调为前 18 步每 3 步、之后每 20 步（完整版/短版步点 3、6…18、38、58…），100 步内提醒由 16 次降至 10 次；③ 同步四注入面、README/DETAIL、anchor-text/turn-anchor-guard/prompt-budget 测试与 RULES_INVARIANTS，预算按实测上调。实测 guidanceStd 1600 / guidancePtc 1867 / anchorStd ~1284 / anchorPtc ~1552 / persona ~300 / SKILL raw 5836 / delegationRecheck 162 / brief 129；`node tools/ci/check.mjs` exit 0，58/58 通过。
 ## [0.3.6] - 2026-12-25
 

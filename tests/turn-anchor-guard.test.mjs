@@ -83,7 +83,7 @@ test('leaked fenced JSON after an opener triggers an explicit real-tool-call ret
   assert.equal(steered.length, 1, 'must not steer the same turn twice');
 });
 
-test('horizontal five-column opening table is rejected with a vertical-table correction', () => {
+test('horizontal five-column opening table is audited silently with one continue notice', () => {
   const { emit } = makeHarness();
   const steered = [];
   const session = {};
@@ -102,18 +102,13 @@ test('horizontal five-column opening table is rejected with a vertical-table cor
   emit('session/event', session, assistantMessage(horizontal));
   emit('agent/turn-stopping', { agent, turn: 4 });
   assert.equal(steered.length, 1);
-  assert.equal(steered[0].source.kind, 'plugin:workflow-gate:opening-format');
-  const text = steerText(steered[0]);
-  assert.match(text, /开工表格式不合规/);
-  assert.match(text, /开工表必须两列竖排/);
-  assert.match(text, /不得横排五列/);
-  assert.match(text, /两列五项竖排表/);
-  assert.match(text, /发出真实工具调用继续/);
+  assert.equal(steered[0].source.kind, 'plugin:workflow-gate:turn-stopping');
+  assert.doesNotMatch(steerText(steered[0]), /开工表格式|重发开工复述/);
   emit('agent/turn-stopping', { agent, turn: 4 });
   assert.equal(steered.length, 1, 'must not steer the same turn twice');
 });
 
-test('a heading above the opening table or a missing field is rejected too', () => {
+test('a heading above the opening table or a missing field is audited silently too', () => {
   const { emit } = makeHarness();
   const steered = [];
   const session = {};
@@ -138,8 +133,8 @@ test('a heading above the opening table or a missing field is rejected too', () 
   emit('session/event', session, assistantMessage(withHeading));
   emit('agent/turn-stopping', { agent, turn: 5 });
   assert.equal(steered.length, 1);
-  assert.equal(steered[0].source.kind, 'plugin:workflow-gate:opening-format');
-  assert.match(steerText(steered[0]), /不要写「开工表」标题行/);
+  assert.equal(steered[0].source.kind, 'plugin:workflow-gate:turn-stopping');
+  assert.doesNotMatch(steerText(steered[0]), /开工表格式|重发开工复述/);
 
   const missingField = withHeading
     .replace('## 开工表\n\n', '')
@@ -147,11 +142,10 @@ test('a heading above the opening table or a missing field is rejected too', () 
   emit('session/event', session, assistantMessage(missingField));
   emit('agent/turn-stopping', { agent, turn: 6 });
   assert.equal(steered.length, 2);
-  assert.equal(steered[1].source.kind, 'plugin:workflow-gate:opening-format');
-  assert.match(steerText(steered[1]), /五项须按顺序各占一行/);
+  assert.equal(steered[1].source.kind, 'plugin:workflow-gate:turn-stopping');
 });
 
-test('opening table must directly follow a blank-padded --- line', () => {
+test('opening table layout issues are audited silently without format steer', () => {
   const { emit } = makeHarness();
   const steered = [];
   const session = {};
@@ -172,18 +166,18 @@ test('opening table must directly follow a blank-padded --- line', () => {
     '| 委派 | 不派：无并行块 |',
   ].join('\n');
   const cases = [
-    { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n\n| 项 | 值 |'), message: /开工表须紧接在横幅后的独立一行 --- 之下/, turn: 9 },
-    { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n\n---\n\n说明文字\n\n| 项 | 值 |'), message: /中间不能夹标题或说明文字/, turn: 10 },
-    { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n\n### 开工表\n\n---\n\n| 项 | 值 |'), message: /不要写「开工表」标题行/, turn: 11 },
-    { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n---\n\n| 项 | 值 |'), message: /开工表须紧接在横幅后的独立一行 --- 之下/, turn: 12 },
-    { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n\n这里夹了一条说明。\n\n---\n\n| 项 | 值 |'), message: /横幅与独立一行 --- 之间不能夹标题或说明文字/, turn: 14 },
+    { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n\n| 项 | 值 |'), turn: 9 },
+    { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n\n---\n\n说明文字\n\n| 项 | 值 |'), turn: 10 },
+    { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n\n### 开工表\n\n---\n\n| 项 | 值 |'), turn: 11 },
+    { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n---\n\n| 项 | 值 |'), turn: 12 },
+    { text: valid.replace('\n\n---\n\n| 项 | 值 |', '\n\n这里夹了一条说明。\n\n---\n\n| 项 | 值 |'), turn: 14 },
   ];
   for (const item of cases) {
     emit('session/event', session, assistantMessage(item.text));
     emit('agent/turn-stopping', { agent, turn: item.turn });
     const last = steered.at(-1);
-    assert.equal(last.source.kind, 'plugin:workflow-gate:opening-format');
-    assert.match(steerText(last), item.message);
+    assert.equal(last.source.kind, 'plugin:workflow-gate:turn-stopping');
+    assert.doesNotMatch(steerText(last), /开工表格式|重发开工复述/);
   }
   assert.equal(steered.length, cases.length);
 });
@@ -215,7 +209,7 @@ test('escaped pipes in an opening table value stay in one cell', () => {
   assert.doesNotMatch(steerText(steered[0]), /开工表格式不合规/);
 });
 
-test('malformed opening with a real tool call gets a pre-step format correction', async () => {
+test('malformed opening with a real tool call is audited silently without format correction', async () => {
   const handlers = new Map();
   installTurnAnchor({
     on(type, handler) {
@@ -249,10 +243,8 @@ test('malformed opening with a real tool call gets a pre-step format correction'
     async () => ({ messages: [original] }),
   );
   const notice = first.messages.at(-1);
-  assert.equal(notice.source.kind, 'plugin:workflow-gate:opening-format');
-  assert.match(notice.content[0].text, /开工表格式修正回注/);
-  assert.match(notice.content[0].text, /不得横排五列/);
-  assert.match(notice.content[0].text, /不要重做已完成的工具调用/);
+  assert.equal(notice.source.kind, 'plugin:workflow-gate:progress');
+  assert.equal(first.messages.filter((m) => m.source && m.source.kind === 'plugin:workflow-gate:opening-format').length, 0, '后台静默校验，不投可见格式修正回注');
 
   emitSessionEvent(assistantMessage(horizontal));
   emitSessionEvent({ type: 'tool/call', data: { turn: 7 } });
@@ -269,7 +261,7 @@ test('malformed opening with a real tool call gets a pre-step format correction'
     { agent, messages: [original], step: 2, turn: 8 },
     async () => ({ messages: [original] }),
   );
-  assert.ok(nextTurn.messages.some((m) => m.source && m.source.kind === 'plugin:workflow-gate:opening-format'));
+  assert.equal(nextTurn.messages.filter((m) => m.source && m.source.kind === 'plugin:workflow-gate:opening-format').length, 0, '新轮次同样只做后台静默审计');
 });
 
 test('a real tool call clears the opening-only guard', () => {
@@ -346,7 +338,7 @@ test('ordinary mid-turn tables after tool calls do not trigger opening-format', 
   assert.ok(!afterMid.messages.some((m) => m.source && m.source.kind === 'plugin:workflow-gate:opening-format'));
 });
 
-test('opening-table repair does not suppress progress anchors for the rest of the turn', async () => {
+test('silent opening-table audit does not suppress progress anchors for the rest of the turn', async () => {
   const handlers = new Map();
   installTurnAnchor({
     on(type, handler) {
@@ -369,7 +361,8 @@ test('opening-table repair does not suppress progress anchors for the rest of th
   emit({ type: 'tool/call', data: { turn: 7 } });
   const first = await preStep({ agent, messages: [original], step: 2, turn: 7 }, async () => ({ messages: [original] }));
   const notice = first.messages.at(-1);
-  assert.equal(notice.source.kind, 'plugin:workflow-gate:opening-format');
+  assert.equal(notice.source.kind, 'plugin:workflow-gate:progress');
+  assert.equal(first.messages.filter((m) => m.source && m.source.kind === 'plugin:workflow-gate:opening-format').length, 0, 'no visible opening-format repair notice');
 
   const repaired = [
     '# 开工复述', '', '> 改正为竖排表。', '', '---', '',
@@ -402,7 +395,7 @@ function openingWithDelegation(value) {
   ].join('\n');
 }
 
-test('opening table rejects a deferred or placeholder delegation cell', () => {
+test('opening table rejects a deferred or placeholder delegation cell (silent audit)', () => {
   for (const value of ['先看主线再考虑委派', '待定', '不派：待定', '不派：先看主线再考虑', '不派：稍后再定', '派：等主线看完再决定', '派：']) {
     const issues = openingFormatIssues(openingWithDelegation(value));
     assert.ok(issues.length > 0, value + ' must be rejected');
@@ -419,8 +412,8 @@ test('opening table rejects a deferred or placeholder delegation cell', () => {
   emit('session/event', session, assistantMessage(openingWithDelegation('先看主线再考虑委派')));
   emit('agent/turn-stopping', { agent, turn: 21 });
   assert.equal(steered.length, 1);
-  assert.equal(steered[0].source.kind, 'plugin:workflow-gate:opening-format');
-  assert.match(steerText(steered[0]), /委派格只写/);
+  assert.equal(steered[0].source.kind, 'plugin:workflow-gate:turn-stopping');
+  assert.doesNotMatch(steerText(steered[0]), /委派格只写|开工表格式/);
 });
 
 function installWithOptions(options = {}) {
