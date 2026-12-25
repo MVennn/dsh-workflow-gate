@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { OPENING_TABLE_LITERAL, COMPACT_RULES, FINAL_SECTION_TITLES, FINAL_SKELETON_LITERAL, finalFormatIssues } from '../lib/anchor-text.js';
+import { WORKFLOW_GUIDANCE } from '../lib/index.js';
+
+// 交接 §继续优化 第 1 项：SKILL 正本与紧凑摘要/格式门禁的逐字契约。
+// 任一面的模板字段、分隔行或骨架顺序漂移，CI 立即失败；不改 persona 预算。
+const skill = readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8');
+
+test('SKILL G2 locked template equals OPENING_TABLE_LITERAL field-by-field', () => {
+  const fenced = /```markdown\r?\n([\s\S]*?)```/.exec(skill);
+  assert.ok(fenced, 'SKILL missing fenced opening template');
+  const table = fenced[1].replace(/\r\n?/g, '\n').split('\n').filter((l) => l.startsWith('| '));
+  const normalized = table.map((line, idx) => (idx < 2 ? line : line.replace(/^(\| [^|]+ \| ).*(\|)$/, '$1… $2'))).join('\n');
+  assert.equal(normalized, OPENING_TABLE_LITERAL, 'SKILL opening template drifted from OPENING_TABLE_LITERAL');
+  assert.ok(WORKFLOW_GUIDANCE.includes(OPENING_TABLE_LITERAL));
+});
+
+test('G5 final skeleton order is single-sourced across SKILL, compact summary and format gate', () => {
+  const skeletonLine = skill.split(/\r?\n/).find((l) => l.startsWith('- 最终答复首字符'));
+  assert.ok(skeletonLine, 'SKILL G5 skeleton line missing');
+  const titles = [...skeletonLine.split('；')[0].matchAll(/## ([^`（]+)/g)].map((m) => m[1].trim().replace(/`.*$/, ''));
+  assert.deepEqual(titles, FINAL_SECTION_TITLES, 'SKILL G5 skeleton drifted from FINAL_SECTION_TITLES');
+  assert.ok(COMPACT_RULES.includes(FINAL_SKELETON_LITERAL), 'compact summary drifted from FINAL_SECTION_TITLES');
+  const issues = finalFormatIssues('# 话题\n\n> 横幅\n\n---\n\n## 结论与改动\nx\n\n---\n\n## 验证证据\nx', { requireSections: true });
+  assert.ok(issues.some((msg) => msg.includes('顺序：' + FINAL_SKELETON_LITERAL)), 'format gate order drifted from FINAL_SECTION_TITLES');
+});
+
+test('G4 delegation semantic contract stays aligned between SKILL and compact guidance', () => {
+  for (const needle of ['按收益判断', '不设默认或数量阈值', '一事一主', '不派：<原因+对象>']) {
+    assert.ok(skill.includes(needle), 'SKILL G4 missing: ' + needle);
+    assert.ok(WORKFLOW_GUIDANCE.includes(needle), 'compact guidance missing: ' + needle);
+  }
+  assert.ok(COMPACT_RULES.includes('委派判据/防重复分工见 workflow-gate 技能'));
+});

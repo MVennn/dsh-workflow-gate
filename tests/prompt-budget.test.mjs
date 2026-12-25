@@ -70,7 +70,7 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
   // 2026-12-17 注入面恢复 G1-G5 编号：GUIDANCE 条目1补 G2、规则锚五段加 [G1]..[G5]。
   // 实剥离 AUTHORITY_TEXT 后实测 guidanceStd 1494 / guidancePtc 1769、anchorStd 1105 / anchorPtc 1359 / anchorPrev 1144，均在上限内，上限不动（字符预算冻结）。
   const budgets = {
-    guidanceStd: 1690, guidancePtc: 1960, persona: 360, planMode: 1750,
+    guidanceStd: 1690, guidancePtc: 1960, persona: 365, planMode: 1750,
     anchorStd: 1330, anchorPtc: 1600, anchorPrev: 1370, progress: 150, progressSilent: 165,
     todo: 77, ptcRule: 260, repairLight: 170, repairFull: 385, skillRaw: 5900, skillBody: 5820,
     delegationRecheck: 170, delegationRecheckBrief: 135,

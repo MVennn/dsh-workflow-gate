@@ -1,5 +1,7 @@
 # Changelog
 
+- SKILL 正本↔紧凑摘要逐字契约与最终骨架单一来源（2026-12-25）：`lib/anchor-text.js` 新增 `FINAL_SECTION_TITLES` / `FINAL_SKELETON_LITERAL`，`COMPACT_RULES`、`finalFormatIssues` 顺序提示与 `cordis.patch.yml` persona prefix 共用同一顺序（persona 359→365 字符）；新增 `tests/skill-compact-contract.test.mjs`（G2 模板逐行对账 `OPENING_TABLE_LITERAL`、G5 骨架顺序对账 `FINAL_SECTION_TITLES`、G4 语义契约），CI 自动发现测试文件，67/67 通过。同步 README / docs/DETAIL / prompt-budget 与交接提示词。
+
 - 紧凑摘要单一来源与同步门禁（2026-12-25）：`lib/anchor-text.js` 新增 `COMPACT_RULES`（由 `OPENING_TABLE_LITERAL` 与 `TODO_CONFIRM_RULE` 派生）；`lib/index.js` 的 `COMPACT_HEADER` 与 `cordis.patch.yml` persona `prefix` 均由该常量生成，去掉两处手抄的规则与模板重复；`tools/ci/check.mjs` 新增逐字同步断言，改动源常量后 persona 或摘要漂移即失败。注入预算反而收窄：guidanceStd 1689→1607、guidancePtc 1956→1874、persona 359→359，对外规则语义不变。`node tools/ci/check.mjs` exit 0，64/64 通过。
 
 - 开工复述单行化复发修复（2026-12-25）：① `OPENING_TABLE_LITERAL` 统一补齐 Markdown 分隔行 `| --- | --- |`（7 行），四个注入面与 SKILL 模板逐字一致，措辞显式禁止「压成单行、横排五列、省略分隔行」；② `lib/turn-anchor.js` 新增 `openingRepairText()` 与 `turn-stopping` 一次性模板回注（source kind `plugin:workflow-gate:opening-format`），格式错时只回注唯一模板字面量、不要求重发整段复述或重做已完成工具调用，每会话最多一次，其后静默审计；③ 同步 `tests/anchor-text.test.mjs`、`tests/prompt-budget.test.mjs`、`tests/turn-anchor-guard.test.mjs`、README/DETAIL/SKILL 与预算实测（guidanceStd 1689 / guidancePtc 1956 / anchorStd 1326 / anchorPtc 1594 / anchorPrev 1365 / persona 359）。`node tools/ci/check.mjs` exit 0，64/64 通过。
