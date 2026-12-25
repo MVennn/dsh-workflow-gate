@@ -283,15 +283,18 @@ test('rules-invariants: every core rule is present on every injected surface', (
 
 test('opening table literal is identical across all injected surfaces', () => {
   const expectedFields = ['| 项 | 值 |', '| 做完的标志 |', '| 最大假设 |', '| 技能 |', '| 取证 |', '| 委派 |'];
-  assert.equal(OPENING_TABLE_LITERAL, expectedFields.join(' / '));
+  assert.equal(OPENING_TABLE_LITERAL, expectedFields.map((f) => f === '| 项 | 值 |' ? f : f + ' … |').join('\n'));
+  assert.equal(OPENING_TABLE_LITERAL.split('\n').length, 6, 'opening table must be 6 physical lines');
   const surfaces = {
     anchor: anchorText(1, ''),
     guidance: WORKFLOW_GUIDANCE,
-    persona: readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8'),
   };
   for (const [name, text] of Object.entries(surfaces)) {
     assert.ok(text.includes(OPENING_TABLE_LITERAL), name + ' missing literal opening table: ' + OPENING_TABLE_LITERAL);
   }
+  const persona = readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8');
+  const personaLines = persona.split(/\r?\n/).map((l) => l.replace(/^\s{16}/, ''));
+  assert.ok(personaLines.join('\n').includes(OPENING_TABLE_LITERAL), 'persona missing multiline literal opening table');
   const skill = readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8');
   const repair = readFileSync(new URL('../lib/turn-anchor.js', import.meta.url), 'utf8');
   assert.ok(repair.includes('OPENING_TABLE_LITERAL'), 'repair template should reuse OPENING_TABLE_LITERAL');
