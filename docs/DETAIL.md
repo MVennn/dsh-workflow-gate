@@ -132,7 +132,7 @@
 ## 进度句插件联动
 
 - **已整合：`dsh-turn-anchor` 1.0.1 的机制** —— `lib/turn-anchor.js` 移植并通用化了它的 `agent/pre-step` 规则锚/后续进度锚、静默轮次计数与 `turn-stopping` 续轮防护，由 `lib/index.js` 的 `apply()` 调用 `installTurnAnchor(ctx)`；不导入 `@deepseek-ai/dsh-llm`，消息用字面量 `{ role: 'user', content, source }` 构造，避免依赖 profile 未安装的包。规则锚要求复述后发出真实 tool call，并明确禁止把 `run_code` 贴成正文代码块；若首条仍只输出复述正文（即使末尾误贴 JSON 围栏），`turn-stopping` 续轮会说明正文 JSON 未执行，并要求下一步直接发起真实调用。
-- **最终答复门禁（本仓补充）** —— `turn-stopping` 对末条 assistant 正文跑结构校验：缺一级标题/横幅/分隔线/结论正文即 `steer` 回注修正并续轮；记录本轮 `tool/call`，有工具时还要求收尾骨架关键词按序出现，且相邻区块的二级标题前须有独立一行 `---`（缺失时提示对应区块名；标题解析跳过反引号/波浪号围栏代码块，分隔线上下必须留空行）。开工复述在保留续轮链路之外加结构校验：只接受横幅后独立一行 `---`（上下空行、中间无说明文字）之下的两列五项竖排表（固定表头 `项/值`，五项按序各占一行，允许值内转义竖线），缺分隔线、横排五列、缺项/错列或表上方带「开工表」标题（含 H2-H6 变体）时以独立回注要求重写（source kind `plugin:workflow-gate:opening-format`，开工表格式修正每轮最多 1 次，turn-stopping 与 pre-step 共享预算）；若不合规开工表已与工具调用同条发出，宿主下一步 `agent/pre-step` 会追加同来源的格式修正回注，要求重发竖排表后继续、不要重做已完成工具调用；最终答复修正消息发出后的下一步跳过进度锚，防进度句顶掉 `#` 标题；同一轮最终答复最多修正 2 次，防止无限续轮。
+- **最终答复门禁（本仓补充）** —— `turn-stopping` 对末条 assistant 正文跑结构校验：缺一级标题/横幅/分隔线/结论正文即 `steer` 回注修正并续轮；记录本轮 `tool/call`，有工具时还要求收尾骨架关键词按序出现，且相邻区块的二级标题前须有独立一行 `---`（缺失时提示对应区块名；标题解析跳过反引号/波浪号围栏代码块，分隔线上下必须留空行）。开工复述在保留续轮链路之外加结构校验：只接受横幅后独立一行 `---`（上下空行、中间无说明文字）之下的 7 行两列五项 Markdown 表（固定表头 `| 项 | 值 |` + 分隔行 `| --- | --- |`，五项按序各占一行，允许值内转义竖线），缺分隔线、横排五列、压成单行、缺项/错列或表上方带「开工表」标题（含 H2-H6 变体）时以独立回注给出唯一模板字面量 `OPENING_REPAIR_TEMPLATE` 要求照抄填值，不要求重发整段复述、不重做已完成工具调用（source kind `plugin:workflow-gate:opening-format`，每会话最多 1 次模板回注，其后仅静默审计）；最终答复修正消息发出后的下一步跳过进度锚，防进度句顶掉 `#` 标题；同一轮最终答复最多修正 2 次，防止无限续轮。
 - **`dsh-progress-nudge` 0.3.0（buaaflyaway/dsh-progress-nudge）** —— 仅在连续静默工具轮达到阈值后注入提醒（文档默认 20 轮，阈值可配置），支持配置提示语与语言；但 `package.json` 的 `engines.dsh` 为 `>=0.2.0-rc.2 <0.3.0-0`，与当前 DSH `0.3.0-rc.2` 不匹配（实测 2026-12-15），本仓库暂不接入；上游支持 0.3.x 后可改用它的触发层。
 - **`dsh-todo-progress-guard` 1.0.2（D0ubleChess/dsh-todo-progress-guard）** —— MIT，负责 todo 同步与收口提醒，不是进度句插件；可作为可选补充，本仓库未强依赖。
 - 分工：整合后提醒频率、静默计数与提示语言由 `workflow-gate` 内置锚点负责，本 skill 只规定句式、位置与禁止事项。若仍启用本地旧 `dsh-turn-anchor` 或兼容版 `dsh-progress-nudge`，请二选一，避免双份提醒。
@@ -140,5 +140,5 @@
 ## 兼容与验证
 
 - 要求 DSH `>=0.3.0-rc.2 <0.5.0-0`；无第三方运行时依赖（设置 schema 仅用可选宿主 peer `@deepseek-ai/schemastery`），仓库检查用 Node 22+ 执行 `npm run check`。
-- 检查覆盖：全部 `.mjs` 与 `.js` 的 `node --check`、README 10 节与 80–110 行、绝对链接、相对 Markdown 链接可解析、docs 索引无孤儿、必需文件与资产、`cordis.patch.yml` 关键行、本地绝对路径扫描、7 个 `node:test` 文件（共 58 项，`tools/ci/check.mjs:134`）。
+- 检查覆盖：全部 `.mjs` 与 `.js` 的 `node --check`、README 10 节与 80–110 行、绝对链接、相对 Markdown 链接可解析、docs 索引无孤儿、必需文件与资产、`cordis.patch.yml` 关键行、本地绝对路径扫描、7 个 `node:test` 文件（共 64 项，`tools/ci/check.mjs:134`）。
 - 本地 bundle 加载步骤见 README「安装」；卸载时移除 bundle 并新建会话即可。

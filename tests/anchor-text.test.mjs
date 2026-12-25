@@ -283,8 +283,8 @@ test('rules-invariants: every core rule is present on every injected surface', (
 
 test('opening table literal is identical across all injected surfaces', () => {
   const expectedFields = ['| 项 | 值 |', '| 做完的标志 |', '| 最大假设 |', '| 技能 |', '| 取证 |', '| 委派 |'];
-  assert.equal(OPENING_TABLE_LITERAL, expectedFields.map((f) => f === '| 项 | 值 |' ? f : f + ' … |').join('\n'));
-  assert.equal(OPENING_TABLE_LITERAL.split('\n').length, 6, 'opening table must be 6 physical lines');
+  assert.equal(OPENING_TABLE_LITERAL, ['| 项 | 值 |', '| --- | --- |', ...expectedFields.slice(1).map((f) => f + ' … |')].join('\n'));
+  assert.equal(OPENING_TABLE_LITERAL.split('\n').length, 7, 'opening table must be 7 physical lines');
   const surfaces = {
     anchor: anchorText(1, ''),
     guidance: WORKFLOW_GUIDANCE,
