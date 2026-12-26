@@ -12,6 +12,8 @@
 - 预算基线与新增键（2026-12-26）：`PROMPT_BUDGETS` 18→20 键，收紧 `progress` 150→65、`progressSilent` 165→81；新增 `guidancePtcFallback=1869`（`guidancePtc 1828 + hostProgressNotice(..., false) 41`）与 `guidancePtcNative=1883`（`1828 + 55`）。其余实测/上限不变：`guidanceStd 1561/1561`、`guidancePtc 1828/1828`、`persona 365/365`、`planMode 1444/1444`、`anchorStd 1295/1295`、`anchorPtc 1563/1563`、`anchorPrev 1334/1334`、`todo 77/77`、`ptcRule 260/260`、`repairLight 166/170`、`repairFull 375/385`、`skillRaw 5580/5580`、`skillBody 5495/5495`、`delegationRecheck 162/170`、`delegationRecheckBrief 129/135`、`authorityPtc 550/560`。
 - 文档对账与发布（2026-12-26）：同步 README、docs/DETAIL、两份 HANDOFF、0.3.7 历史说明的 0.3.8 校正、docs/release-notes/0.3.8.md、docs/README.md 索引与版本徽章/package.json；补齐 CONTRIBUTING 的 10 个测试文件 / 81 项说明与 `scripts.test` 的 10 个测试文件，明确包根可导入 `workflowGateStats` 及提速与完成度收益尚无 A/B 数据、当前以会话统计层采集。`node tools/ci/check.mjs` exit 0，`node --test` 81/81 通过。
 
+> **0.3.8 校正（2026-12-26）**：`sessionStats` 实为普通 `Map`——无 200 键上限、无 FIFO 淘汰（`MAX_STATE_KEYS=200` 只用于每轮 state 的 `setBounded`）；`turn/end` 只在 `sessionStats.has(key)` 时记日志，未知会话不建统计对象。上文「最多 200 键，FIFO 淘汰」与「每次 `turn/end` … 记录」两处有误。
+
 ## [0.3.7] - 2026-12-26
 
 - 注入文案精简（2026-12-26）：低风险压缩 SKILL 正本（重复门禁说明与冗余句）、planMode 英文冗余、GUIDANCE 与规则锚重复词（规则语义与模板不变）。实测：skillRaw 5893→5580 / skillBody 5808→5495（-313）、planMode 1721→1444（-277）、guidanceStd 1607→1561 / guidancePtc 1874→1828（-46）、anchorStd 1329→1295 / anchorPtc 1597→1563 / anchorPrev 1368→1334（-34），其余面不变；`PROMPT_BUDGETS` 将上述 8 个面上限同步下调到实测值，CI 仍 67/67。

@@ -40,7 +40,7 @@ SKILL 字面逐字契约（2026-12-25；2026-12-26 更新）：`lib/anchor-text.
 
 规则锚 G5 骨架单一源（2026-12-25；2026-12-26 更新）：`lib/anchor-text.js` 的 `FULL_FINAL_SKELETON_HEAD` 由 `FINAL_SECTION_TITLES` 派生，`anchorText` G5 行直接消费（逐行注记置于骨架末尾）；`lib/format-guards.js` 的 `finalFormatIssues` 四段标题-正则配对同为 `FINAL_SECTION_TITLES.map` 派生。`tests/skill-compact-contract.test.mjs` 与 `tools/ci/check.mjs` 断言骨架源与消费，防止改标题时漏改规则锚。
 
-注入文案精简与预算锁定（2026-12-26，含 0.3.8 后续）：0.3.7 在不改规则语义与模板的前提下压缩 SKILL 正本（重复门禁说明与冗余句）、`planMode` 英文冗余、GUIDANCE 与规则锚重复词，实测 skillRaw 5893→5580 / skillBody 5808→5495（-313）、planMode 1721→1444（-277）、guidanceStd 1607→1561 / guidancePtc 1874→1828（-46）、anchorStd 1329→1295 / anchorPtc 1597→1563 / anchorPrev 1368→1334（-34），8 个面上限按实测下调。0.3.8 继续删除 `lib/anchor-text.js` 中与 `lib/format-guards.js` 重复的 `finalFormatIssues` / `finalRepairText`（该文件 203→73 行）及 `progressText` 每步重复的 `TODO_CONFIRM_RULE`：进度锚实测 143→65、静默 159→81（各 -78），`PROMPT_BUDGETS` 18→20 键并新增/收紧见下节；当前 CI 为 81/81。
+注入文案精简与预算锁定（2026-12-26，含 0.3.8 后续）：0.3.7 在不改规则语义与模板的前提下压缩 SKILL 正本（重复门禁说明与冗余句）、`planMode` 英文冗余、GUIDANCE 与规则锚重复词，实测 skillRaw 5893→5580 / skillBody 5808→5495（-313）、planMode 1721→1444（-277）、guidanceStd 1607→1561 / guidancePtc 1874→1828（-46）、anchorStd 1329→1295 / anchorPtc 1597→1563 / anchorPrev 1368→1334（-34），8 个面上限按实测下调。0.3.8 继续删除 `lib/anchor-text.js` 中与 `lib/format-guards.js` 重复的 `finalFormatIssues` / `finalRepairText`（该文件 203→73 行）及 `progressText` 每步重复的 `TODO_CONFIRM_RULE`：进度锚实测 143→65、静默 159→81（各 -78），`PROMPT_BUDGETS` 18→20 键并新增/收紧见下节；当前 CI 为 86/86（11 个测试文件）。
 
 ## 0.3.8 实测基线与会话统计（2026-12-26）
 
@@ -76,8 +76,8 @@ SKILL 字面逐字契约（2026-12-25；2026-12-26 更新）：`lib/anchor-text.
 
 - 用法（`lib/turn-anchor.js` 导出，`lib/index.js:9` 再导出）：包使用者可从包根入口 `import { workflowGateStats } from 'dsh-workflow-gate'`（`package.json` 的 `exports["."]` 指向 `./lib/index.js`）；仓内/宿主源码也可相对导入 `./lib/turn-anchor.js`，但 `exports` 只列 `.`、`./client`、`./locale/*.json` 与 `./package.json`，不暴露源码子路径，包外消费者应走包根入口。`workflowGateStats(sessionId)` 按原始 session key 返回该会话冻结计数快照，未命中返回 `undefined`；无参 `workflowGateStats()` 返回冻结对象，键为 `String(sessionKey)`、值为每会话冻结快照。每层都是新拷贝，修改返回值不会改内部累计，也没有重置/写接口。
 - counts 语义：`turnCount` 是 step 1 分配并发起投递的新轮规则锚数（同轮重试且尾部已有规则锚不重复计），不是 assistant 消息数或工具步数；`openingAuditCount` 是 issues 非空的开工复述被审计次数（含 turn-stopping 与 pre-step 静默审计），`openingIssueCount` 是这些审计的 issues 条数合计；`openingRepairCount` / `finalRepairCount` 是分别通过每轮预算并发起开工 / 最终格式修正回注（调用 `agent.steer`）的次数（每轮上限 1 / 2，超预算不计；计数不校验宿主投递结果）。
-- 生命周期：`sessionStats` 按 session key 保存于宿主进程内存，`setBounded` 最多 200 个键，插入新键超限时淘汰最旧键；`turn/end` 清理 `turns`、修正预算、去重与审计待合并等本轮 Map，但不清 `sessionStats`，累计跨轮只增（直到进程/插件生命周期结束或 FIFO 淘汰）。无参数调用也最多返回这 200 个键的快照。
-- 日志：每次 `turn/end`（所有 reason）清理本轮状态后，确保统计对象存在并经宿主 logger 记录：优先 `ctx.logger.info`，不可用时回退 `ctx.get('logger')`；调用为 `logger.info('[workflow-gate] stats', JSON.stringify(snapshot))`，本地日志呈现为 `[workflow-gate] stats {"turnCount":…}`。无 logger、logger 抛错或异常均被捕获，不影响会话；不做网络上报。
+- 生命周期：`sessionStats` 按 session key 保存于宿主进程内存；它是普通 `Map`（`lib/turn-anchor.js:106`），不参与 `MAX_STATE_KEYS` 的 200 键淘汰（`MAX_STATE_KEYS=200` 只用于每轮 state 的 `setBounded`），只增不淘汰。`turn/end` 清理 `turns`、修正预算、去重与审计待合并等本轮 Map，但不清 `sessionStats`，累计跨轮只增（直到进程/插件生命周期结束）。无参数调用返回全部会话键的快照（无上限）。
+- 日志：每次 `turn/end`（所有 reason）清理本轮状态后，只在 `sessionStats.has(key)`（已有统计对象）时经宿主 logger 记录（未知会话不建对象、不记日志）：优先 `ctx.logger.info`，不可用时回退 `ctx.get('logger')`；调用为 `logger.info('[workflow-gate] stats', JSON.stringify(snapshot))`，本地日志呈现为 `[workflow-gate] stats {"turnCount":…}`。无 logger、logger 抛错或异常均被捕获，不影响会话；不做网络上报。
 - 收益口径：提速与完成度收益目前没有 A/B 或对照实验数据；本轮只落统计采集层（轮次锚数、问题开工审计、预算内发起的格式修正次数）供后续纵向对比，不把计数本身当性能或完成率提升的证据。
 
 ## Deep PTC 适配与设置开关
@@ -96,7 +96,7 @@ SKILL 字面逐字契约（2026-12-25；2026-12-26 更新）：`lib/anchor-text.
 - 正本在 `skills/workflow-gate/SKILL.md` §5：写最终答复前对一遍——把「做完的标志」与用户本轮原话逐条比对验证证据，每条结论/改动须有本轮回读或命令撑住；有缺口就补做或标 `[待补: …]`，不把未验证写成已完成。长任务触发压缩后开工表与原请求会被折进摘要：交付前按记忆指针复核（`正本 X【N】` 类指针会漂，grep 确认所指文件/行号），证据不足的指针不写进结论。
 - 定位：这是补「过程合规已饱和、语义闭环是缺口」——G1–G5 与格式门禁管「过程长得对不对」，本规则管「用户这次要的事是不是真做完了」。方向 2「取证事实卡」经复核已在 §3/GUIDANCE 落地，不重复；方向 3 委派步数兜底已覆盖；方向 4 改注入架构风险收益不划算，写取舍不落地。只是提示词级自检，门禁不判语义真假。
 - 规则锚（`lib/anchor-text.js`）、GUIDANCE（`lib/index.js`）各补同义短句「交付前对账：做完的标志逐条比对原请求与验证证据，缺口标 [待补]，压缩后复核记忆指针」，共用 needle「交付前对账/做完的标志/记忆指针」；persona 因预算极小不动。tests/anchor-text.test.mjs 新增回归测试与 RULES_INVARIANTS 一条（persona=null）。
-- 验证（2026-12-18 历史记录）：当时 `node tools/ci/check.mjs` exit 0；该日预算与测试计数已被后续版本取代，当前值见 0.3.8 基线（81/81）。
+- 验证（2026-12-18 历史记录）：当时 `node tools/ci/check.mjs` exit 0；该日预算与测试计数已被后续版本取代，当前值见 0.3.8 基线（86/86）。
 
 ## 「边界/未验证」口径
 
@@ -190,5 +190,5 @@ SKILL 字面逐字契约（2026-12-25；2026-12-26 更新）：`lib/anchor-text.
 ## 兼容与验证
 
 - 要求 DSH `>=0.3.0-rc.2 <0.5.0-0`；无第三方运行时依赖（设置 schema 仅用可选宿主 peer `@deepseek-ai/schemastery`），仓库检查用 Node 22+ 执行 `npm run check`。
-- 检查覆盖：全部 `.mjs` 与 `.js` 的 `node --check`、跨 `lib/*.js` 导出重名（`tools/ci/check.mjs` 的 `findDuplicateExports()`，并由 `exportScanSelfTest()` 的 15 条纯字符串用例自检）、README 10 节与 80–110 行、绝对链接、相对 Markdown 链接可解析、docs 索引无孤儿、必需文件与资产、`cordis.patch.yml` 关键行、persona/骨架/不可逆判据对齐、本地绝对路径扫描；测试由 `TEST_FILES` 自动发现 `tests/*.test.mjs` 并运行全部，当前 10 个文件 81 项。
+- 检查覆盖：全部 `.mjs` 与 `.js` 的 `node --check`、跨 `lib/*.js` 导出重名（`tools/ci/check.mjs` 的 `findDuplicateExports()`，并由 `exportScanSelfTest()` 的 15 条纯字符串用例自检）、README 10 节与 80–110 行、绝对链接、相对 Markdown 链接可解析、docs 索引无孤儿、必需文件与资产、`cordis.patch.yml` 关键行、persona/骨架/不可逆判据对齐、本地绝对路径扫描；测试由 `TEST_FILES` 自动发现 `tests/*.test.mjs` 并运行全部，当前 11 个文件 86 项。
 - 本地 bundle 加载步骤见 README「安装」；卸载时移除 bundle 并新建会话即可。
