@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { finalFormatIssues, finalRepairText } from '../lib/format-guards.js';
+import { finalFormatIssues, finalRepairText, openingFormatIssues } from '../lib/format-guards.js';
 import { applyTurnStopGuard, installTurnAnchor } from '../lib/turn-anchor.js';
 
 const LIGHT_FINAL = [
@@ -65,6 +65,17 @@ test('finalFormatIssues accepts light and full G5 replies, including CRLF', () =
   assert.deepEqual(finalFormatIssues(LIGHT_FINAL), []);
   assert.deepEqual(finalFormatIssues(FULL_FINAL), []);
   assert.deepEqual(finalFormatIssues(FULL_FINAL.replaceAll('\n', '\r\n'), { requireSections: true }), []);
+});
+
+test('openingFormatIssues reuses normalized lines without changing CRLF results', () => {
+  const crlf = OPENING.replaceAll('\n', '\r\n');
+  assert.deepEqual(openingFormatIssues(OPENING), []);
+  assert.deepEqual(openingFormatIssues(crlf), []);
+  const broken = OPENING.replace('> 先把格式门禁补上并验证。\n', '');
+  const brokenCrlf = broken.replaceAll('\n', '\r\n');
+  assert.deepEqual(openingFormatIssues(crlf), openingFormatIssues(OPENING));
+  assert.deepEqual(openingFormatIssues(brokenCrlf), openingFormatIssues(broken));
+  assert.ok(openingFormatIssues(broken).length > 0);
 });
 
 test('finalFormatIssues rejects missing title, banner, rule, or conclusion body', () => {

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 内核纯内部性能优化（2026-12-26）：`lib/index.js` 将两套 guidance 与 PTC 宿主进度两种组合预构建，systemPrompt 每次只做一次 PTC 判定后返回常量；`lib/anchor-text.js` 预构建标准/PTC 静态规则锚正文，运行时只拼轮次头与可选注记；`lib/format-guards.js` 的 `openingFormatIssues` 复用规范化后的行与已解析表格单元格，不再重复 replace/split/tableCells；`lib/turn-anchor.js` 在单次 pre-step 内按消息数组引用复用待修正扫描，委派锚插入新数组后仍会重算。逐字对照改前 82 个样本输出全部一致，用户可见规则锚、开工表、进度句、G5 文本与 todo 行为未改；测试维持同一批场景并新增内容稳定与 CRLF 等价断言，共 94 项。微基准（本机 Node，改前→改后中位）：PTC guidance+回退提醒 324.1→10.6 ns，标准 guidance 260.7→13.1 ns，PTC 规则锚+prevNote 389.2→17.1 ns，标准规则锚 332.3→18.7 ns；草案开工格式检查约 9.3→4.3 µs。`node tools/ci/check.mjs` exit 0。
+
 ## [0.4.0] - 2026-12-26
 
 - Release 自动同步插件市场（2026-12-26）：新增 `.github/workflows/release-market-sync.yml` 与 `tools/release/market-sync.mjs`；正式 Release 会校验标签与包清单、生成固定名称 `dsh-workflow-gate.tgz` 并上传，配置 `MARKET_SYNC_TOKEN` 后自动更新 `awesome-dsh-plugin` 目录条目 fork 并创建或刷新 PR。目录条目只需增加一行 `tarball`，后续 Release 沿用 latest 资产即可自动更新。

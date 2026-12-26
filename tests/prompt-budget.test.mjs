@@ -57,3 +57,16 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
   assert.equal(yamlScalar('../cordis.patch.yml', /^\s+prefix: \|-/), PERSONA_PREFIX,
     'cordis.patch.yml persona prefix must equal PERSONA_PREFIX');
 });
+
+test('prebuilt guidance and anchor bodies keep canonical content across calls', () => {
+  const std = workflowGuidanceFor({ deepPtc: false });
+  const ptc = workflowGuidanceFor({ deepPtc: true });
+  assert.strictEqual(workflowGuidanceFor({ deepPtc: false }), std);
+  assert.strictEqual(workflowGuidanceFor({ deepPtc: true }), ptc);
+  assert.notStrictEqual(ptc, std);
+  assert.ok(ptc.includes(PTC_ADAPTATION_RULE), 'PTC guidance must include the PTC rule');
+  const bare = anchorText(7, '');
+  assert.match(bare, /^\[workflow-gate · 第 7 轮规则锚\] 每轮归零重投；非用户发言。/);
+  assert.equal(anchorText(7, '上一轮注记'), bare + '\n上一轮注记');
+  assert.equal(anchorText(7, '', { deepPtc: true }).includes(PTC_ADAPTATION_RULE), true);
+});
