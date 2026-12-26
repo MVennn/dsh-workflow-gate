@@ -5,6 +5,7 @@
 - [../CONTRIBUTING.md](../CONTRIBUTING.md)：本地校验与提交约定。
 - [RELEASE-AUTOMATION.md](RELEASE-AUTOMATION.md)：Release 资产、市场目录 PR 自动同步与凭据配置。
 - [../CHANGELOG.md](../CHANGELOG.md)：版本记录。
+- [release-notes/0.4.0.md](release-notes/0.4.0.md)：0.4.0 Release 说明（委派锚降频与静默窗、净收益门槛、中间态豁免、锚计数、G5 微格式容错）。
 - [release-notes/0.3.8.md](release-notes/0.3.8.md)：0.3.8 Release 说明（会话统计与日志、去重瘦身、预算与 CI、文档对账）。
 - [release-notes/0.3.7.md](release-notes/0.3.7.md)：0.3.7 Release 说明。
 - [release-notes/0.3.6.md](release-notes/0.3.6.md)：0.3.6 Release 说明。

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
 - Release 自动同步插件市场（2026-12-26）：新增 `.github/workflows/release-market-sync.yml` 与 `tools/release/market-sync.mjs`；正式 Release 会校验标签与包清单、生成固定名称 `dsh-workflow-gate.tgz` 并上传，配置 `MARKET_SYNC_TOKEN` 后自动更新 `awesome-dsh-plugin` 目录条目 fork 并创建或刷新 PR。目录条目只需增加一行 `tarball`，后续 Release 沿用 latest 资产即可自动更新。
 - 委派复查锚再降频 + 阈值措辞清理（2026-12-26，内核优化批次一）：`lib/anchor-text.js` 的 `DELEGATION_RECHECK_EVERY` 3→6、`DELEGATION_RECHECK_SPARSE_EVERY` 20→30（前 18 步为第 3、9、15 步完整版，之后第 48、78、108… 步短版；100 步内由 10 次降为 5 次），GUIDANCE（`lib/index.js`）、规则锚、`skills/workflow-gate/SKILL.md`、README 与 DETAIL 文字同步；删掉 SKILL §3 残留的「2 路以上」阈值说法，与「不设默认或数量阈值」一致；可见的开工复述模板、G5 四段骨架、进度句字面未改。测试 `tests/anchor-text.test.mjs`、`tests/turn-anchor-guard.test.mjs`、`tests/skill-compact-contract.test.mjs` 的步点断言同步；`node tools/ci/check.mjs` exit 0，86 tests / 86 pass / 0 fail。
 - 净收益委派门槛 + 委派复查锚计数（2026-12-26，内核优化批次二）：`skills/workflow-gate/SKILL.md` §3 增「先估净收益——预估并行省下的时间要大于写任务书＋主线验收的成本才派」；`lib/anchor-text.js:13-16` 把 `skillRaw`/`skillBody` 预算 5580→5614 / 5495→5529（+34）并注明理由；同句亦进 `lib/index.js:17` 的 G4 guidance（guidanceStd 1561→1593、guidancePtc 1828→1860、guidancePtcFallback 1869→1901、guidancePtcNative 1883→1915）与 `lib/anchor-text.js:42` 规则锚（anchorStd 1295→1327、anchorPtc 1563→1595、anchorPrev 1334→1366）。`workflowGateStats` 新增 `delegationRecheckCount`（每次发起委派复查锚 +1，同一步去重不重复计），`lib/turn-anchor.js:114,419` 接线；`tests/gate-stats.test.mjs` 的 12 处快照同步并新增计数用例；README/DETAIL 计数语义同步。
