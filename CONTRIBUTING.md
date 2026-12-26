@@ -6,7 +6,7 @@
 npm run check
 ```
 
-`tools/ci/check.mjs` 是唯一检查入口：它会校验 bundle patch、README 门面、Markdown 链接、docs 索引、资产尺寸、全部 `.mjs` 与 `.js` 语法、本地绝对路径，并由 `TEST_FILES` 自动发现并运行 11 个 `node:test` 测试文件（共 86 项，`tools/ci/check.mjs:10-11,704`）。
+`tools/ci/check.mjs` 是唯一检查入口：它会校验 bundle patch、README 门面、Markdown 链接、docs 索引、资产尺寸、全部 `.mjs` 与 `.js` 语法、本地绝对路径，并由 `TEST_FILES` 自动发现并运行 11 个 `node:test` 测试文件（共 92 项，`tools/ci/check.mjs:10-11,704`）。
 
 约定：
 - 保持 DSH 0.3.x 的 bundle patch 结构（`dsh.bundle.patch` + `cordis.patch.yml`）；不要把 preset 换回旧的 `.agent-presets` 同步方式。

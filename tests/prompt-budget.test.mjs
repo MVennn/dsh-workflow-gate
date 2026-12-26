@@ -45,7 +45,7 @@ test('injected prompt surfaces stay within the slimmed character budgets', () =>
     skillRaw: skill.length,
     skillBody: skillBody.length,
     delegationRecheck: delegationRecheckText(3).length,
-    delegationRecheckBrief: delegationRecheckText(38).length,
+    delegationRecheckBrief: delegationRecheckText(48).length,
   };
   // 历次实测与上限调整见 CHANGELOG.md / docs/DETAIL.md；超预算先精炼文案，确属新口径再带理由上调，并用实测更新下方 PROMPT_BUDGETS。
   assert.ok(Object.keys(measured).length === Object.keys(PROMPT_BUDGETS).length,

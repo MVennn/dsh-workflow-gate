@@ -58,7 +58,7 @@ test('G4 delegation semantic contract stays aligned between SKILL and compact gu
     assert.ok(WORKFLOW_GUIDANCE.includes(needle), 'compact guidance missing: ' + needle);
   }
   assert.ok(COMPACT_RULES.includes('委派判据/防重复分工见 workflow-gate 技能'));
-  for (const needle of ['前 18 步每 3 步', '之后每 20 步', '不派：<原因+对象>']) {
+  for (const needle of ['前 18 步每 6 步', '之后每 30 步', '不派：<原因+对象>']) {
     assert.ok(skill.includes(needle), 'SKILL G4 missing: ' + needle);
     assert.ok(WORKFLOW_GUIDANCE.includes(needle), 'compact guidance missing: ' + needle);
     assert.ok(anchorText(1, '').includes(needle), 'rule anchor missing: ' + needle);

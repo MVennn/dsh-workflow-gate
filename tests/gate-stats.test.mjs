@@ -63,14 +63,14 @@ test('session stats accumulate over two turns and survive turn/end cleanup', asy
 
   await h.preStep({ agent, step: 1, messages: [] });
   assert.deepEqual(workflowGateStats(session.id), {
-    turnCount: 1, openingAuditCount: 0, openingIssueCount: 0, openingRepairCount: 0, finalRepairCount: 0,
+    turnCount: 1, openingAuditCount: 0, openingIssueCount: 0, openingRepairCount: 0, finalRepairCount: 0, delegationRecheckCount: 0, progressAnchorCount: 0,
   });
 
   h.emit('session/event', session, assistantEvent(HORIZONTAL_OPENING));
   h.emit('agent/turn-stopping', { agent, turn: 1 });
   assert.deepEqual(steered.map((m) => m.source.kind), [OPENING_FORMAT_KIND, TURN_STOPPING_KIND]);
   assert.deepEqual(workflowGateStats(session.id), {
-    turnCount: 1, openingAuditCount: 1, openingIssueCount: openingIssues.length, openingRepairCount: 1, finalRepairCount: 0,
+    turnCount: 1, openingAuditCount: 1, openingIssueCount: openingIssues.length, openingRepairCount: 1, finalRepairCount: 0, delegationRecheckCount: 0, progressAnchorCount: 0,
   });
 
   for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -79,7 +79,7 @@ test('session stats accumulate over two turns and survive turn/end cleanup', asy
   }
   assert.equal(steered.filter((m) => m.source.kind === FINAL_FORMAT_KIND).length, 2, 'per-turn final repair cap stays at two');
   const expectedAfterTurn1 = {
-    turnCount: 1, openingAuditCount: 1, openingIssueCount: openingIssues.length, openingRepairCount: 1, finalRepairCount: 2,
+    turnCount: 1, openingAuditCount: 1, openingIssueCount: openingIssues.length, openingRepairCount: 1, finalRepairCount: 2, delegationRecheckCount: 0, progressAnchorCount: 0,
   };
   assert.deepEqual(workflowGateStats(session.id), expectedAfterTurn1);
 
@@ -96,7 +96,7 @@ test('session stats accumulate over two turns and survive turn/end cleanup', asy
   h.emit('agent/turn-stopping', { agent, turn: 2 });
   const expectedAfterTurn2 = {
     turnCount: 2, openingAuditCount: 2, openingIssueCount: openingIssues.length * 2,
-    openingRepairCount: 2, finalRepairCount: 3,
+    openingRepairCount: 2, finalRepairCount: 3, delegationRecheckCount: 0, progressAnchorCount: 0,
   };
   assert.deepEqual(workflowGateStats(session.id), expectedAfterTurn2);
 
@@ -116,7 +116,7 @@ test('silent pre-step opening audits also count toward session stats', async () 
   h.emit('session/event', session, assistantEvent(HORIZONTAL_OPENING));
   await h.preStep({ agent, step: 2, turn: 7, messages: [] });
   assert.deepEqual(workflowGateStats(session.id), {
-    turnCount: 0, openingAuditCount: 1, openingIssueCount: issueCount, openingRepairCount: 0, finalRepairCount: 0,
+    turnCount: 0, openingAuditCount: 1, openingIssueCount: issueCount, openingRepairCount: 0, finalRepairCount: 0, delegationRecheckCount: 0, progressAnchorCount: 1,
   });
 });
 
@@ -130,7 +130,7 @@ test('workflowGateStats returns frozen copies and falls back to ctx.get logger',
   await h.preStep({ agent, step: 1, messages: [] });
   const first = workflowGateStats(session.id);
   assert.deepEqual(first, {
-    turnCount: 1, openingAuditCount: 0, openingIssueCount: 0, openingRepairCount: 0, finalRepairCount: 0,
+    turnCount: 1, openingAuditCount: 0, openingIssueCount: 0, openingRepairCount: 0, finalRepairCount: 0, delegationRecheckCount: 0, progressAnchorCount: 0,
   });
   assert.ok(Object.isFrozen(first));
   assert.throws(() => { first.turnCount = 99; }, TypeError);
@@ -168,7 +168,7 @@ test('silently audited opening is not audited or format-steered again at turn-st
   h.emit('session/event', session, { type: 'tool/call', data: { turn: 7 } });
   await h.preStep({ agent, step: 2, turn: 7, messages: [] });
   assert.deepEqual(workflowGateStats(session.id), {
-    turnCount: 0, openingAuditCount: 1, openingIssueCount: issueCount, openingRepairCount: 0, finalRepairCount: 0,
+    turnCount: 0, openingAuditCount: 1, openingIssueCount: issueCount, openingRepairCount: 0, finalRepairCount: 0, delegationRecheckCount: 0, progressAnchorCount: 1,
   });
 
   h.emit('agent/turn-stopping', {
@@ -176,7 +176,7 @@ test('silently audited opening is not audited or format-steered again at turn-st
   });
   assert.deepEqual(steered.map((m) => m.source.kind), [TURN_STOPPING_KIND], 'silent audit already happened; only the warranted continuation notice is sent');
   assert.deepEqual(workflowGateStats(session.id), {
-    turnCount: 0, openingAuditCount: 1, openingIssueCount: issueCount, openingRepairCount: 0, finalRepairCount: 0,
+    turnCount: 0, openingAuditCount: 1, openingIssueCount: issueCount, openingRepairCount: 0, finalRepairCount: 0, delegationRecheckCount: 0, progressAnchorCount: 1,
   }, 'the same session/turn/message must not record a second audit or opening repair');
 });
 
@@ -200,7 +200,7 @@ test('session stats keep the earliest of more than 200 tracked sessions', async 
   }
 
   assert.deepEqual(workflowGateStats(first.id), {
-    turnCount: 1, openingAuditCount: 0, openingIssueCount: 0, openingRepairCount: 0, finalRepairCount: 0,
+    turnCount: 1, openingAuditCount: 0, openingIssueCount: 0, openingRepairCount: 0, finalRepairCount: 0, delegationRecheckCount: 0, progressAnchorCount: 0,
   });
   assert.equal(workflowGateStats('gate-stats-retention-200').turnCount, 1);
 });
@@ -224,13 +224,13 @@ test('a throwing opening steer does not consume repair budget or increment its c
   h.emit('agent/turn-stopping', stopping);
   assert.equal(delivered.length, 0);
   assert.deepEqual(workflowGateStats(session.id), {
-    turnCount: 0, openingAuditCount: 1, openingIssueCount: issueCount, openingRepairCount: 0, finalRepairCount: 0,
+    turnCount: 0, openingAuditCount: 1, openingIssueCount: issueCount, openingRepairCount: 0, finalRepairCount: 0, delegationRecheckCount: 0, progressAnchorCount: 0,
   }, 'a failed steer must not consume the opening repair or its per-turn budget');
 
   h.emit('agent/turn-stopping', stopping);
   assert.deepEqual(delivered.map((m) => m.source.kind), [OPENING_FORMAT_KIND, TURN_STOPPING_KIND], 'the same-turn retry can still deliver both notices');
   assert.deepEqual(workflowGateStats(session.id), {
-    turnCount: 0, openingAuditCount: 1, openingIssueCount: issueCount, openingRepairCount: 1, finalRepairCount: 0,
+    turnCount: 0, openingAuditCount: 1, openingIssueCount: issueCount, openingRepairCount: 1, finalRepairCount: 0, delegationRecheckCount: 0, progressAnchorCount: 0,
   }, 'retry keeps the audit deduped and counts only the delivered repair');
 });
 
@@ -251,7 +251,7 @@ test('a throwing final steer keeps the attempt and text for a same-turn retry', 
   h.emit('agent/turn-stopping', { agent, turn: 23 });
   assert.equal(delivered.length, 0);
   assert.deepEqual(workflowGateStats(session.id), {
-    turnCount: 1, openingAuditCount: 0, openingIssueCount: 0, openingRepairCount: 0, finalRepairCount: 0,
+    turnCount: 1, openingAuditCount: 0, openingIssueCount: 0, openingRepairCount: 0, finalRepairCount: 0, delegationRecheckCount: 0, progressAnchorCount: 0,
   }, 'a failed final steer must not consume an attempt or increment its counter');
 
   h.emit('agent/turn-stopping', { agent, turn: 23 });
@@ -279,4 +279,27 @@ test('turn/end logging tolerates a missing logger and a throwing logger.info', a
 
 test('the package entry re-exports workflowGateStats', () => {
   assert.equal(publicWorkflowGateStats, workflowGateStats);
+});
+
+test('delegationRecheckCount counts delivered delegation recheck anchors and dedupes same-step retries', async () => {
+  const session = { id: 'gate-stats-delegation-recheck-count' };
+  const h = makeHarness();
+  const agent = { session, steer() {}, followup() {} };
+
+  await h.preStep({ agent, step: 3, messages: [] });
+  assert.equal(workflowGateStats(session.id).delegationRecheckCount, 1);
+
+  await h.preStep({ agent, step: 3, messages: [] });
+  assert.equal(workflowGateStats(session.id).delegationRecheckCount, 1, 'same step is deduped');
+
+  await h.preStep({ agent, step: 9, messages: [] });
+  assert.equal(workflowGateStats(session.id).delegationRecheckCount, 2);
+});
+
+test('progressAnchorCount counts emitted progress anchors', async () => {
+  const session = { id: 'gate-stats-progress-anchor-count' };
+  const h = makeHarness();
+  const agent = { session, steer() {}, followup() {} };
+  await h.preStep({ agent, step: 2, messages: [] });
+  assert.equal(workflowGateStats(session.id).progressAnchorCount, 1);
 });

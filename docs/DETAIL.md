@@ -16,7 +16,7 @@
 | 技能选择（G1） | SKILL + 提示摘要 + 每轮规则锚（persona 仅技能入口） | 先查技能清单，命中先加载；没有匹配就声明无匹配 |
 | 门面可见（G2） | SKILL + 提示摘要 + 每轮规则锚 + persona | 开工复述（标题、横幅、`---` 上下各留空行后直接列两列五项竖排表：左列项名、右列值，无「开工表」标题行，禁止横排五列）、进度句、最终答复骨架（相邻二级区块用独立一行 `---` 分隔，收尾拦截不合规） |
 | 取证（G3） | SKILL + 提示摘要 + 每轮规则锚（persona 仅指向技能） | A 免搜 / B 轻搜 / C 全搜；事实卡与免搜留痕 |
-| 委派（G4） | SKILL + 提示摘要 + 每轮规则锚（persona 仅委派判据入口） | 由 AI 按收益判断，不设默认或数量阈值；有真正独立可验收的分片、可并行的成批只读取证，或独立审查/多视角/跨轮调研确有价值时再派；小任务、强依赖不可拆、写域重叠或自己做更快可直做；仍保留委派格、一事一主、分工表与任务书、失败打回原 owner；委派格须当场写 派/不派（禁待定或先看主线再考虑，开工表格式门禁含语义校验）；同轮前 18 步每 3 步、之后每 20 步投委派复查锚（后段短版），把可拆的只读取证/独立审查分出去加速，有新分片当步派、不重发开工复述 |
+| 委派（G4） | SKILL + 提示摘要 + 每轮规则锚（persona 仅委派判据入口） | 由 AI 按收益判断，不设默认或数量阈值；有真正独立可验收的分片、可并行的成批只读取证，或独立审查/多视角/跨轮调研确有价值时再派；小任务、强依赖不可拆、写域重叠或自己做更快可直做；仍保留委派格、一事一主、分工表与任务书、失败打回原 owner；委派格须当场写 派/不派（禁待定或先看主线再考虑，开工表格式门禁含语义校验）；同轮前 18 步每 6 步、之后每 30 步投委派复查锚（后段短版），把可拆的只读取证/独立审查分出去加速，有新分片当步派、不重发开工复述 |
 | 验证（G5） | SKILL + 提示摘要 + 每轮规则锚 + persona + 收尾门禁 | 测试/检查 exit code、回读、失败项恢复、收尾格式校验；收尾校验「验证证据」含硬可判定标记（命令+参数/exit code N/测试数 N/路径:行号），裸「通过/失败/全绿/工具名」不算，空泛「已验证」回注（只判形状不判真伪） |
 | 完成语义闭环 | SKILL + 提示摘要 + 规则锚 | 写最终答复前把「做完的标志」与用户本轮原话逐条比对验证证据，缺口补做或标 [待补]，不把未验证写成已完成；压缩后按记忆指针复核（grep 确认所指文件/行号），证据不足的指针不写进结论 |
 | 自决与提问 | 宿主 USER.md + 用户技能正本 | 判断权与口令由宿主 USER.md 与用户技能正本承载，插件不重复声明个人授权（2026-12-17 剥离）；占位符继续、提问卡与 pending 只用于四类例外；四类请示中的「不可逆」由插件给出判据：无备份且无法一句话恢复才算破坏，有备份/可重建/本轮产物/缓存临时清理不请示（2026-12-18 新增） |
@@ -75,7 +75,7 @@ SKILL 字面逐字契约（2026-12-25；2026-12-26 更新）：`lib/anchor-text.
 ### 会话级统计与 logger
 
 - 用法（`lib/turn-anchor.js` 导出，`lib/index.js:9` 再导出）：包使用者可从包根入口 `import { workflowGateStats } from 'dsh-workflow-gate'`（`package.json` 的 `exports["."]` 指向 `./lib/index.js`）；仓内/宿主源码也可相对导入 `./lib/turn-anchor.js`，但 `exports` 只列 `.`、`./client`、`./locale/*.json` 与 `./package.json`，不暴露源码子路径，包外消费者应走包根入口。`workflowGateStats(sessionId)` 按原始 session key 返回该会话冻结计数快照，未命中返回 `undefined`；无参 `workflowGateStats()` 返回冻结对象，键为 `String(sessionKey)`、值为每会话冻结快照。每层都是新拷贝，修改返回值不会改内部累计，也没有重置/写接口。
-- counts 语义：`turnCount` 是 step 1 分配并发起投递的新轮规则锚数（同轮重试且尾部已有规则锚不重复计），不是 assistant 消息数或工具步数；`openingAuditCount` 是 issues 非空的开工复述被审计次数（含 turn-stopping 与 pre-step 静默审计），`openingIssueCount` 是这些审计的 issues 条数合计；`openingRepairCount` / `finalRepairCount` 是分别通过每轮预算并发起开工 / 最终格式修正回注（调用 `agent.steer`）的次数（每轮上限 1 / 2，超预算不计；计数不校验宿主投递结果）。
+- counts 语义：`turnCount` 是 step 1 分配并发起投递的新轮规则锚数（同轮重试且尾部已有规则锚不重复计），不是 assistant 消息数或工具步数；`openingAuditCount` 是 issues 非空的开工复述被审计次数（含 turn-stopping 与 pre-step 静默审计），`openingIssueCount` 是这些审计的 issues 条数合计；`openingRepairCount` / `finalRepairCount` 是分别通过每轮预算并发起开工 / 最终格式修正回注（调用 `agent.steer`）的次数（每轮上限 1 / 2，超预算不计；计数不校验宿主投递结果）；`delegationRecheckCount`（0.4.0 起）是发起委派复查锚的次数（同一步去重、不重复计）；`progressAnchorCount` 是发起进度锚的次数。
 - 生命周期：`sessionStats` 按 session key 保存于宿主进程内存；它是普通 `Map`（`lib/turn-anchor.js:106`），不参与 `MAX_STATE_KEYS` 的 200 键淘汰（`MAX_STATE_KEYS=200` 只用于每轮 state 的 `setBounded`），只增不淘汰。`turn/end` 清理 `turns`、修正预算、去重与审计待合并等本轮 Map，但不清 `sessionStats`，累计跨轮只增（直到进程/插件生命周期结束）。无参数调用返回全部会话键的快照（无上限）。
 - 日志：每次 `turn/end`（所有 reason）清理本轮状态后，只在 `sessionStats.has(key)`（已有统计对象）时经宿主 logger 记录（未知会话不建对象、不记日志）：优先 `ctx.logger.info`，不可用时回退 `ctx.get('logger')`；调用为 `logger.info('[workflow-gate] stats', JSON.stringify(snapshot))`，本地日志呈现为 `[workflow-gate] stats {"turnCount":…}`。无 logger、logger 抛错或异常均被捕获，不影响会话；不做网络上报。
 - 收益口径：提速与完成度收益目前没有 A/B 或对照实验数据；本轮只落统计采集层（轮次锚数、问题开工审计、预算内发起的格式修正次数）供后续纵向对比，不把计数本身当性能或完成率提升的证据。
@@ -131,12 +131,15 @@ SKILL 字面逐字契约（2026-12-25；2026-12-26 更新）：`lib/anchor-text.
 - 验证（2026-12-16）：`node tools/ci/check.mjs` exit 0，50/50 通过（新增 7 项：委派复查文案与步点、委派格语义拒绝与回注、PTC 第 3/6/9 步投递+同轮同步去重+不算进度锚、标准会话同样投递且规则锚每轮仅一次、收尾格式修正待回期间不投并在答复后恢复；空 claimed base 下复查锚/进度锚仍插入、下游克隆消息仍能定位）。提示面实测：guidance Std/Ptc 1546/1739、规则锚 Std/Ptc/上轮 1146/1318/1185、SKILL body/raw 5450/5535、委派复查锚 178；`tests/prompt-budget.test.mjs` 上限按实测上调（记于 CHANGELOG）。
 - 边界：仍是提示词级自检——插件不能读取模型是否真的复查、是否收到过子代理结果，也不按「本轮已派过」自动停投；只靠文案（已派不重派）+ 一事一主约束，未做行为对照实验。
 
-## 委派复查锚衰减（2026-12-17；2026-12-25 调至 18/20 步）
+## 委派复查锚衰减（2026-12-17；2026-12-25 调至 18/20 步；2026-12-26 再调至 每 6 步 / 每 30 步）
 
 - 背景：上一版 `delegationRecheckDue` 固定每 3 步投到任意大步骤；第 171 步仍每 3 步等频提醒，边际价值接近零，还制造习惯性忽略。用户确认「你去修改即可」：把提醒随步数衰减、留低频兜底。
 - 步点（`lib/anchor-text.js`）：2026-12-17 定为 `DELEGATION_RECHECK_DENSE_UNTIL=30`、`DELEGATION_RECHECK_SPARSE_EVERY=15`；2026-12-25 按用户反馈「提醒过密、委派偏少」收紧为 `DELEGATION_RECHECK_DENSE_UNTIL=18`、`DELEGATION_RECHECK_SPARSE_EVERY=20`：前 18 步每 3 步（3、6、…、18，完整版），第 19 步起只在第 38、58、78… 步投短版（100 步内由 16 次降为 10 次），并在完整版/规则锚/摘要明确「把可拆的只读取证/独立审查分出去加速」。`delegationRecheckText(step)` 在 step>18 时返回短版：保留当步派（同条 todo_write 补派发/验收项、一事一主、已派不重派）、顺带复核最大假设、无则忽略、不硬凑、不重发开工复述与开工表；不再复述完整背景。投递 kind、内部通知判定、同轮同一步去重、`turn/end` 清理全部不变。
+- 2026-12-26（0.4.0 内核优化批次一）：`DELEGATION_RECHECK_EVERY` 3→6、`DELEGATION_RECHECK_SPARSE_EVERY` 20→30；步点为第 3、9、15 步完整版、第 48、78、108… 步短版（100 步内由 10 次降为 5 次）；同批清掉 §3 残留的「2 路以上」阈值措辞，和三处「每 3 步 / 每 20 步」文案一起改到 每 6 步 / 每 30 步；`tests/anchor-text.test.mjs` 与 `tests/turn-anchor-guard.test.mjs` 的步点断言同步，`tests/skill-compact-contract.test.mjs` 的 needle 同步。
+- 2026-12-26（0.4.0 批次四，G5 微格式容错）：`lib/format-guards.js` 的 `finalFormatIssues` 允许标题前空白/BOM（trimStart），区块之间只要求上一非空行是独立 `---`、前后空行可有可无；可见模板未改；`tests/final-format.test.mjs` 同步为宽容期望。
+- 2026-12-26（0.4.0 批次三，事件式静默窗＋中间态豁免）：`lib/turn-anchor.js` 监听 `session/event` 的 `tool/call` 与 `tool/ptc-dispatch-start`，`data.name` 命中 subagent/subagent_fork/task 时置 `delegationSeen`，下一个到期复查锚被跳过并设 15 步 `delegationSkipUntil` 静默窗（turn/end 清理）。turn-stopping 新增 `hasRunningWork(ctx, agent, session)`：`ctx.agents.list()` 中 status==='running' 且 header.origin==='subagent'、parentSession 为本会话的子代理，或 `ctx.jobs.list(session.id)` 有 running/stopping 时直接 return（中间态不按 G5 逼格式）。`workflowGateStats` 加 `progressAnchorCount`；COMPACT_RULES/`cordis.patch.yml` persona 同步净收益句（persona 365→395）。`tests/turn-anchor-guard.test.mjs` +3 用例。
 - 不做「写不派即停投」的状态开关：口头承诺不可验证，开了等于提前解除提醒；新分片也可能在后段才出现。也不按 todo/文件事件补投完整版（pre-step 输入没有稳定的阶段边界信号），只用确定的步数表保底。
-- 同步：`skills/workflow-gate/SKILL.md` §3、GUIDANCE 与规则锚（`lib/anchor-text.js`）、README、CHANGELOG；`tests/anchor-text.test.mjs` 覆盖 1..100 的步点表、18 步仍为完整版、38 步短版更短且保留要点、三处规则文案；`tests/turn-anchor-guard.test.mjs` 覆盖第 18/38 步投递与第 37/44/46 步不投；`tests/prompt-budget.test.mjs` 按实测上调并加短版预算。
+- 同步：`skills/workflow-gate/SKILL.md` §3、GUIDANCE 与规则锚（`lib/anchor-text.js`）、README、CHANGELOG；`tests/anchor-text.test.mjs` 覆盖 1..200 的步点表、15 步仍为完整版、48 步短版更短且保留要点、三处规则文案；`tests/turn-anchor-guard.test.mjs` 覆盖第 15/48 步投递与第 6/37/44/46/58 步不投；`tests/prompt-budget.test.mjs` 按实测上调并加短版预算。
 - 实测预算（2026-12-17）：guidanceStd 1563、guidancePtc 1838、anchorStd 1163、anchorPtc 1417、anchorPrev 1202、skillRaw 5586、skillBody 5501；`delegationRecheck` 178 未变，新增 `delegationRecheckBrief` 136；步点表断言含第 171 步不投。
 - 验证（2026-12-17）：`node tools/ci/check.mjs` exit 0，tests 50 / pass 50 / fail 0，facade、links、docs index、assets、syntax 全过；定向 `node --test tests/anchor-text.test.mjs tests/turn-anchor-guard.test.mjs tests/prompt-budget.test.mjs` 亦 exit 0。
 
@@ -190,5 +193,5 @@ SKILL 字面逐字契约（2026-12-25；2026-12-26 更新）：`lib/anchor-text.
 ## 兼容与验证
 
 - 要求 DSH `>=0.3.0-rc.2 <0.5.0-0`；无第三方运行时依赖（设置 schema 仅用可选宿主 peer `@deepseek-ai/schemastery`），仓库检查用 Node 22+ 执行 `npm run check`。
-- 检查覆盖：全部 `.mjs` 与 `.js` 的 `node --check`、跨 `lib/*.js` 导出重名（`tools/ci/check.mjs` 的 `findDuplicateExports()`，并由 `exportScanSelfTest()` 的 15 条纯字符串用例自检）、README 10 节与 80–110 行、绝对链接、相对 Markdown 链接可解析、docs 索引无孤儿、必需文件与资产、`cordis.patch.yml` 关键行、persona/骨架/不可逆判据对齐、本地绝对路径扫描；测试由 `TEST_FILES` 自动发现 `tests/*.test.mjs` 并运行全部，当前 11 个文件 86 项。
+- 检查覆盖：全部 `.mjs` 与 `.js` 的 `node --check`、跨 `lib/*.js` 导出重名（`tools/ci/check.mjs` 的 `findDuplicateExports()`，并由 `exportScanSelfTest()` 的 15 条纯字符串用例自检）、README 10 节与 80–110 行、绝对链接、相对 Markdown 链接可解析、docs 索引无孤儿、必需文件与资产、`cordis.patch.yml` 关键行、persona/骨架/不可逆判据对齐、本地绝对路径扫描；测试由 `TEST_FILES` 自动发现 `tests/*.test.mjs` 并运行全部，当前 11 个文件 92 项。
 - 本地 bundle 加载步骤见 README「安装」；卸载时移除 bundle 并新建会话即可。

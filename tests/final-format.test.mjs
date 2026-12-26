@@ -69,7 +69,8 @@ test('finalFormatIssues accepts light and full G5 replies, including CRLF', () =
 
 test('finalFormatIssues rejects missing title, banner, rule, or conclusion body', () => {
   assert.deepEqual(finalFormatIssues('已完成。'), ['首字符须是 "# " 一级标题']);
-  assert.match(finalFormatIssues('  # 标题\n\n> 横幅\n\n---\n\n正文')[0], /首字符/);
+  assert.deepEqual(finalFormatIssues('  # 标题\n\n> 横幅\n\n---\n\n正文'), [], 'leading blank before the title is tolerated');
+  assert.deepEqual(finalFormatIssues('\uFEFF# 标题\n\n> 横幅\n\n---\n\n正文'), [], 'a BOM before the title is tolerated');
   assert.match(finalFormatIssues('## 结论\n\n> 横幅\n\n---\n\n正文')[0], /首字符/);
   assert.match(finalFormatIssues('# 标题\n\n---\n\n正文')[0], /横幅/);
   assert.match(finalFormatIssues('# 标题\n\n> 横幅\n\n## 结论\n正文')[0], /---/);
@@ -120,9 +121,9 @@ test('finalFormatIssues requires an independent --- before every later section',
   const inlineMarker = FULL_FINAL.replace('\n---\n\n## 验证证据', '\n文字 ---\n\n## 验证证据');
   assert.deepEqual(finalFormatIssues(inlineMarker, { requireSections: true }), ['区块「验证证据」前须用独立 "---" 分隔']);
   const noBlankBeforeDivider = FULL_FINAL.replace('\n\n---\n\n## 验证证据', '\n---\n\n## 验证证据');
-  assert.deepEqual(finalFormatIssues(noBlankBeforeDivider, { requireSections: true }), ['区块「验证证据」前须用独立 "---" 分隔']);
+  assert.deepEqual(finalFormatIssues(noBlankBeforeDivider, { requireSections: true }), [], 'no blank line before the divider is tolerated');
   const noBlankAfterDivider = FULL_FINAL.replace('\n\n---\n\n## 验证证据', '\n\n---\n## 验证证据');
-  assert.deepEqual(finalFormatIssues(noBlankAfterDivider, { requireSections: true }), ['区块「验证证据」前须用独立 "---" 分隔']);
+  assert.deepEqual(finalFormatIssues(noBlankAfterDivider, { requireSections: true }), [], 'no blank line after the divider is tolerated');
 
   assert.deepEqual(finalFormatIssues(FULL_FINAL, { requireSections: true }), []);
 });

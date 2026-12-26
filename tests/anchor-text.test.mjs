@@ -169,13 +169,14 @@ test('boundary section means only what this round evidence does not cover', () =
 
 test('delegation recheck decays after 18 steps and never asks to resend the opening restatement', () => {
   assert.equal(DELEGATION_RECHECK_FIRST, 3);
-  assert.equal(DELEGATION_RECHECK_EVERY, 3);
+  assert.equal(DELEGATION_RECHECK_EVERY, 6);
   assert.equal(DELEGATION_RECHECK_DENSE_UNTIL, 18);
-  assert.equal(DELEGATION_RECHECK_SPARSE_EVERY, 20);
+  assert.equal(DELEGATION_RECHECK_SPARSE_EVERY, 30);
   const due = [];
   for (let step = 1; step <= 100; step++) if (delegationRecheckDue(step)) due.push(step);
-  assert.deepEqual(due, [3, 6, 9, 12, 15, 18, 38, 58, 78, 98]);
-  for (const step of [19, 20, 21, 24, 27, 30, 37, 39, 42, 57, 59, 171]) assert.equal(delegationRecheckDue(step), false, 'step ' + step + ' is outside the decayed schedule');
+  assert.deepEqual(due, [3, 9, 15, 48, 78]);
+  for (const step of [4, 6, 12, 18, 19, 21, 24, 30, 37, 42, 47, 49, 57, 79, 89, 98, 109, 171]) assert.equal(delegationRecheckDue(step), false, 'step ' + step + ' is outside the decayed schedule');
+  for (const step of [108, 138, 168, 198]) assert.equal(delegationRecheckDue(step), true, 'step ' + step + ' stays on the 30-step tail');
   assert.equal(delegationRecheckDue(0), false);
   assert.equal(delegationRecheckDue(2.5), false);
   const text = delegationRecheckText(3);
@@ -185,15 +186,15 @@ test('delegation recheck decays after 18 steps and never asks to resend the open
   assert.match(text, /不硬凑/);
   assert.match(text, /开工复述与开工表不重发/);
   assert.equal(delegationRecheckText(18), delegationRecheckText(3).replace('第 3 步', '第 18 步'), 'step 18 is still the full reminder');
-  const brief = delegationRecheckText(38);
-  assert.match(brief, /委派复查锚 · 第 38 步/);
+  const brief = delegationRecheckText(48);
+  assert.match(brief, /委派复查锚 · 第 48 步/);
   assert.match(brief, /当步派/);
   assert.match(brief, /已派不重派/);
   assert.match(brief, /不硬凑/);
   assert.ok(brief.length < text.length, 'the tail reminder is shorter than the full one');
-  assert.doesNotMatch(brief, /按新拿到的事实回看/);
+  assert.doesNotMatch(brief, /按现已拿到的事实回看/);
   for (const surface of [anchorText(1, ''), WORKFLOW_GUIDANCE]) {
-    assert.match(surface, /前 18 步每 3 步、之后每 20 步/);
+    assert.match(surface, /前 18 步每 6 步、之后每 30 步/);
     assert.match(surface, /后段为短版/);
     assert.match(surface, /不重发开工复述/);
     assert.match(surface, /委派格.*当场给结论|当场定论/);
@@ -201,7 +202,7 @@ test('delegation recheck decays after 18 steps and never asks to resend the open
   const skill = readFileSync(new URL('../skills/workflow-gate/SKILL.md', import.meta.url), 'utf8');
   assert.match(skill, /当场定论，不许挂起/);
   assert.match(skill, /委派复查锚不受此限制/);
-  assert.match(skill, /前 18 步每 3 步、之后每 20 步/);
+  assert.match(skill, /前 18 步每 6 步、之后每 30 步/);
   assert.match(skill, /后段只用短版/);
   assert.match(skill, /复查不重发开工复述、不改写开工表/);
 });

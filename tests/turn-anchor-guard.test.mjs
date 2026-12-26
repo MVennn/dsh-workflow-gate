@@ -455,22 +455,47 @@ test('delegation recheck anchor fires on the decayed schedule in Deep PTC, dedup
   assert.deepEqual(kindsOf(await at(3)), [], 'retry of the same step must not inject twice');
   assert.deepEqual(kindsOf(await at(4)), []);
   assert.deepEqual(kindsOf(await at(5)), []);
-  assert.deepEqual(kindsOf(await at(6)), ['plugin:workflow-gate:delegation-recheck']);
+  assert.deepEqual(kindsOf(await at(6)), []);
   assert.deepEqual(kindsOf(await at(9)), ['plugin:workflow-gate:delegation-recheck']);
   assert.deepEqual(kindsOf(await at(37)), [], 'step 37 is outside the decayed schedule');
-  const dense30 = await at(18);
-  assert.deepEqual(kindsOf(dense30), ['plugin:workflow-gate:delegation-recheck']);
-  assert.match(steerText(dense30.messages.at(-1)), /委派复查锚 · 第 18 步/);
-  assert.match(steerText(dense30.messages.at(-1)), /按现已拿到的事实回看委派/);
+  const dense15 = await at(15);
+  assert.deepEqual(kindsOf(dense15), ['plugin:workflow-gate:delegation-recheck']);
+  assert.match(steerText(dense15.messages.at(-1)), /委派复查锚 · 第 15 步/);
+  assert.match(steerText(dense15.messages.at(-1)), /按现已拿到的事实回看委派/);
   assert.deepEqual(kindsOf(await at(44)), []);
-  const brief45 = await at(38);
-  assert.deepEqual(kindsOf(brief45), ['plugin:workflow-gate:delegation-recheck']);
-  assert.match(steerText(brief45.messages.at(-1)), /委派复查锚 · 第 38 步/);
-  assert.match(steerText(brief45.messages.at(-1)), /有独立可验收/);
-  assert.match(steerText(brief45.messages.at(-1)), /最大假设/);
-  assert.doesNotMatch(steerText(brief45.messages.at(-1)), /按现已拿到的事实回看委派/);
+  const brief48 = await at(48);
+  assert.deepEqual(kindsOf(brief48), ['plugin:workflow-gate:delegation-recheck']);
+  assert.match(steerText(brief48.messages.at(-1)), /委派复查锚 · 第 48 步/);
+  assert.match(steerText(brief48.messages.at(-1)), /有独立可验收/);
+  assert.match(steerText(brief48.messages.at(-1)), /最大假设/);
+  assert.doesNotMatch(steerText(brief48.messages.at(-1)), /按现已拿到的事实回看委派/);
   assert.deepEqual(kindsOf(await at(46)), []);
-  assert.deepEqual(kindsOf(await at(58)), ['plugin:workflow-gate:delegation-recheck']);
+  assert.deepEqual(kindsOf(await at(58)), []);
+  assert.deepEqual(kindsOf(await at(78)), ['plugin:workflow-gate:delegation-recheck']);
+});
+
+test('a delegation tool-call event puts the next delegation recheck anchors on a 15-step quiet cooldown', async () => {
+  const handlers = installWithOptions({ ptcAdaptationEnabled: () => true, isDeepPtcSession: (session) => session.preset === 'deep-ptc', hasNativeProgress: () => true });
+  const session = { id: 'recheck-cooldown', preset: 'deep-ptc' };
+  const agent = { session, steer() {}, followup() {} };
+  const preStep = handlers.get('agent/pre-step')[0];
+  const at = (step, messages = [ORIGINAL_USER]) => preStep({ agent, messages, step, turn: 2 }, async () => ({ messages: [...messages] }));
+
+  handlers.get('session/event')[0](session, { type: 'tool/call', data: { name: 'subagent', turn: 2 } });
+  assert.deepEqual(kindsOf(await at(3)), [], 'delegation was observed, so the next due anchor is skipped');
+  assert.deepEqual(kindsOf(await at(9)), [], 'still inside the 15-step quiet cooldown');
+  assert.deepEqual(kindsOf(await at(15)), [], 'still inside the quiet cooldown');
+  assert.deepEqual(kindsOf(await at(48)), ['plugin:workflow-gate:delegation-recheck'], 'the cooldown ends and the schedule resumes');
+});
+
+test('a PTC ptc-dispatch-start subagent call also triggers the delegation quiet cooldown', async () => {
+  const handlers = installWithOptions({ ptcAdaptationEnabled: () => true, isDeepPtcSession: (session) => session.preset === 'deep-ptc', hasNativeProgress: () => true });
+  const session = { id: 'recheck-cooldown-ptc', preset: 'deep-ptc' };
+  const agent = { session, steer() {}, followup() {} };
+  const preStep = handlers.get('agent/pre-step')[0];
+  const at = (step) => preStep({ agent, messages: [ORIGINAL_USER], step, turn: 2 }, async () => ({ messages: [ORIGINAL_USER] }));
+  handlers.get('session/event')[0](session, { type: 'tool/ptc-dispatch-start', data: { name: 'subagent' } });
+  assert.deepEqual(kindsOf(await at(3)), [], 'the PTC dispatch-start signal also starts the quiet cooldown');
 });
 
 test('delegation recheck reaches standard sessions while the opening anchor stays once per turn', async () => {
@@ -494,9 +519,9 @@ test('delegation recheck reaches standard sessions while the opening anchor stay
   assert.match(steerText(s3.messages.at(-1)), /委派复查锚 · 第 3 步/);
 
   const conv6 = [...s3.messages, ASSISTANT_TEXT, TOOL_RESULT, ASSISTANT_TEXT, TOOL_RESULT];
-  const s6 = await at(6, conv6);
-  assert.equal(s6.messages.at(-1).source.kind, 'plugin:workflow-gate:delegation-recheck');
-  assert.equal(kindsOf(s6).filter((kind) => kind === 'plugin:workflow-gate:anchor').length, 1, 'no second opening restatement at later steps');
+  const s9 = await at(9, conv6);
+  assert.equal(s9.messages.at(-1).source.kind, 'plugin:workflow-gate:delegation-recheck');
+  assert.equal(kindsOf(s9).filter((kind) => kind === 'plugin:workflow-gate:anchor').length, 1, 'no second opening restatement at later steps');
 });
 
 test('delegation recheck is withheld while a final-format repair is pending and resumes after the answer', async () => {
@@ -682,4 +707,36 @@ test('turn/end without data.turn uses the pre-step recorded turn for the complet
   assert.equal(followed.length, 1);
   assert.equal(followed[0].source.kind, 'plugin:workflow-gate:turn-stopping');
   assert.equal(followed[0].source.turn, '1', 'completed fallback must read turns before turn/end clears it');
+});
+
+test('turn-stopping does not force G5 on a plain interim message while a subagent is still running', () => {
+  const handlers = new Map();
+  const ctx = {
+    on(type, handler) { if (!handlers.has(type)) handlers.set(type, []); handlers.get(type).push(handler); },
+    agents: { list: () => [{ status: 'running', session: { header: { origin: 'subagent', parentSession: 'interim-subagent-running' } } }] },
+  };
+  applyTurnStopGuard(ctx);
+  const emit = (type, ...args) => { for (const handler of handlers.get(type) || []) handler(...args); };
+  const session = { id: 'interim-subagent-running' };
+  const steered = [];
+  const agent = { session, steer(message) { steered.push(message); } };
+  emit('session/event', session, assistantMessage('等子代理回传，先压一轮。'));
+  emit('agent/turn-stopping', { agent, turn: 1 });
+  assert.equal(steered.length, 0, 'a pending subagent makes this an interim message, not a final answer');
+});
+
+test('turn-stopping does not force G5 while a background job is running', () => {
+  const handlers = new Map();
+  const ctx = {
+    on(type, handler) { if (!handlers.has(type)) handlers.set(type, []); handlers.get(type).push(handler); },
+    jobs: { list: () => [{ status: 'running' }] },
+  };
+  applyTurnStopGuard(ctx);
+  const emit = (type, ...args) => { for (const handler of handlers.get(type) || []) handler(...args); };
+  const session = { id: 'interim-job-running' };
+  const steered = [];
+  const agent = { session, steer(message) { steered.push(message); } };
+  emit('session/event', session, assistantMessage('后台任务还在跑，先等。'));
+  emit('agent/turn-stopping', { agent, turn: 1 });
+  assert.equal(steered.length, 0, 'a pending background job makes this an interim message');
 });
