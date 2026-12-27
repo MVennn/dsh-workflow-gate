@@ -1,6 +1,6 @@
 # 设计说明
 
-> 口径：带具体日期的「实测 / 验证」是当时版本的历史快照，不是当前值；当前唯一基线见下文「0.3.8 实测基线与会话统计（2026-12-26）」。
+> 口径：带具体日期的「实测 / 验证」是当时版本的历史快照，不是当前值；当前上限以 `lib/anchor-text.js` 的 `PROMPT_BUDGETS` 为准（2026-12-27 实测 guidanceStd 1593 / guidancePtc 1860 / persona 395 / anchorStd 1327 / anchorPtc 1595 / anchorPrev 1366 / skillRaw 5614 / skillBody 5529，94/94 项）；下文「0.3.8 实测基线与会话统计（2026-12-26）」是 0.3.8 历史快照，0.4.0 批次已上调数值。
 
 ## 加载链
 
@@ -30,7 +30,7 @@
 
 紧凑摘要与 persona 前缀单一来源（2026-12-25；2026-12-26 校正）：`lib/anchor-text.js` 的 `COMPACT_RULES` 是 persona 紧凑规则（开工表、进度句、todo 确认、最终骨架与技能入口）的字面来源，`PERSONA_PREFIX` 由 `PERSONA_PREFIX_HEAD` + `COMPACT_RULES` 派生，`cordis.patch.yml` 的 persona prefix 由 CI 与它逐字比对。`lib/index.js` 不再导出或消费 `COMPACT_HEADER`（0.3.8 删除死常量），提示摘要直接引用 `OPENING_TABLE_LITERAL` / `TODO_CONFIRM_RULE` 等共享字面量；当前预算见下节 0.3.8 基线。
 
-SKILL 字面逐字契约（2026-12-25；2026-12-26 更新）：`lib/anchor-text.js` 的 `OPENING_TABLE_LITERAL` 与 `FINAL_SECTION_TITLES` / `FINAL_SKELETON_LITERAL` 是开工表与最终骨架的单一字面来源；`tests/skill-compact-contract.test.mjs` 逐行对账 `SKILL.md` G2 围栏模板与 `OPENING_TABLE_LITERAL`（并查 guidance / anchor / persona），G5 骨架顺序与 `FINAL_SECTION_TITLES`（覆盖 SKILL、`COMPACT_RULES`、persona、规则锚、`lib/format-guards.js` 的 `finalFormatIssues` / `finalRepairText`）；G4 以语义契约对齐（正本措辞更详，摘要指向正本）。persona 因预算极小只同步骨架顺序，当前实测 365 字符；CI 自动发现该测试文件。
+SKILL 字面逐字契约（2026-12-25；2026-12-26 更新）：`lib/anchor-text.js` 的 `OPENING_TABLE_LITERAL` 与 `FINAL_SECTION_TITLES` / `FINAL_SKELETON_LITERAL` 是开工表与最终骨架的单一字面来源；`tests/skill-compact-contract.test.mjs` 逐行对账 `SKILL.md` G2 围栏模板与 `OPENING_TABLE_LITERAL`（并查 guidance / anchor / persona），G5 骨架顺序与 `FINAL_SECTION_TITLES`（覆盖 SKILL、`COMPACT_RULES`、persona、规则锚、`lib/format-guards.js` 的 `finalFormatIssues` / `finalRepairText`）；G4 以语义契约对齐（正本措辞更详，摘要指向正本）。persona 因预算极小只同步骨架顺序，当前实测 395 字符（2026-12-27）；CI 自动发现该测试文件。
 
 四副本一致性安全网：tests/anchor-text.test.mjs 的 RULES_INVARIANTS 是机器可读的规则要点清单（每条要点 = id + 四个注入面 skill/anchor/guidance/persona 各自的可命中 needle；persona 预算极小，其不负责的要点记为 null 跳过）。一个测试遍历清单，断言每条要点在每个被约束的面上都能命中，并双向断言 persona 与每个面都被至少一条规则覆盖。改规则时改清单 + 各面文案，测试兜底防「正本改了锚没改」漂移。注意区分：本轮已完成的「阶段二单一源」只统一编号语义、「阶段三漂移检测」校验 SKILL 编号；但「全文案运行时生成/构建期漂移检测」（把四面的完整措辞也做成单一源自动派生）因四面格式/宿主各异、字符余量 <40 暂不做。当前靠清单安全网 + 字符预算测试（prompt-budget.test.mjs）双重防漂移。
 
@@ -40,11 +40,13 @@ SKILL 字面逐字契约（2026-12-25；2026-12-26 更新）：`lib/anchor-text.
 
 规则锚 G5 骨架单一源（2026-12-25；2026-12-26 更新）：`lib/anchor-text.js` 的 `FULL_FINAL_SKELETON_HEAD` 由 `FINAL_SECTION_TITLES` 派生，`anchorText` G5 行直接消费（逐行注记置于骨架末尾）；`lib/format-guards.js` 的 `finalFormatIssues` 四段标题-正则配对同为 `FINAL_SECTION_TITLES.map` 派生。`tests/skill-compact-contract.test.mjs` 与 `tools/ci/check.mjs` 断言骨架源与消费，防止改标题时漏改规则锚。
 
-注入文案精简与预算锁定（2026-12-26，含 0.3.8 后续）：0.3.7 在不改规则语义与模板的前提下压缩 SKILL 正本（重复门禁说明与冗余句）、`planMode` 英文冗余、GUIDANCE 与规则锚重复词，实测 skillRaw 5893→5580 / skillBody 5808→5495（-313）、planMode 1721→1444（-277）、guidanceStd 1607→1561 / guidancePtc 1874→1828（-46）、anchorStd 1329→1295 / anchorPtc 1597→1563 / anchorPrev 1368→1334（-34），8 个面上限按实测下调。0.3.8 继续删除 `lib/anchor-text.js` 中与 `lib/format-guards.js` 重复的 `finalFormatIssues` / `finalRepairText`（该文件 203→73 行）及 `progressText` 每步重复的 `TODO_CONFIRM_RULE`：进度锚实测 143→65、静默 159→81（各 -78），`PROMPT_BUDGETS` 18→20 键并新增/收紧见下节；当前 CI 为 86/86（11 个测试文件）。
+注入文案精简与预算锁定（2026-12-26，含 0.3.8 后续）：0.3.7 在不改规则语义与模板的前提下压缩 SKILL 正本（重复门禁说明与冗余句）、`planMode` 英文冗余、GUIDANCE 与规则锚重复词，实测 skillRaw 5893→5580 / skillBody 5808→5495（-313）、planMode 1721→1444（-277）、guidanceStd 1607→1561 / guidancePtc 1874→1828（-46）、anchorStd 1329→1295 / anchorPtc 1597→1563 / anchorPrev 1368→1334（-34），8 个面上限按实测下调。0.3.8 继续删除 `lib/anchor-text.js` 中与 `lib/format-guards.js` 重复的 `finalFormatIssues` / `finalRepairText`（该文件 203→73 行）及 `progressText` 每步重复的 `TODO_CONFIRM_RULE`：进度锚实测 143→65、静默 159→81（各 -78），`PROMPT_BUDGETS` 18→20 键并新增/收紧见下节；当前 CI 为 94/94（11 个测试文件，2026-12-27 实测）。
 
-纯内部性能优化（2026-12-26，不改提示文本）：`lib/index.js` 在模块加载时预构建标准 guidance、PTC guidance 及 PTC×两种宿主进度提醒的组合，systemPrompt 每次只做一次 `isPtc` 判定；宿主原生进度探测仍每轮实时执行，未跨轮缓存。`lib/anchor-text.js` 预构建标准/PTC 静态规则锚正文，运行时只拼轮次头与 `prevNote`；`lib/format-guards.js` 的 `openingFormatIssues` 复用规范化后的 `lines` 与已解析的 `cells`，不再对同一文本重复 replace/split、对同一表格行重复 `tableCells`；`lib/turn-anchor.js` 的 pre-step 对同一 `decision.messages` 数组复用 `isFinalRepairPending` 结果，插入委派锚产生新数组后自然重算。字符预算与用户可见输出均不变（`guidanceStd 1593`、`guidancePtc 1860`、规则锚 1602 等实测值仍成立），因此本轮不声称减少注入 token；收益仅为每次生成/审阅的 CPU 与临时分配。临时脚本对改前快照比对 82 个样本全文一致（`node ... --verify` exit 0）；同一临时脚本的微基准中位（本机 Node）：PTC guidance+fallback 324.1→10.6 ns、标准 guidance 260.7→13.1 ns、PTC anchor+prev 389.2→17.1 ns、标准 anchor 332.3→18.7 ns。格式检查另用 HEAD 临时副本对照同一样本（中位）：合规开工表约 9317→4341 ns、缺横幅样例约 7193→4251 ns；finalFormatIssues 在 1065–1155 ns 基本持平（本轮未优化其路径）。微基准只证明该路径常数开销下降，不等同真实会话墙钟提速；新增缓存内容稳定与 CRLF 解析等价测试后共 94 项，`node tools/ci/check.mjs` exit 0。
+纯内部性能优化（2026-12-26，不改提示文本）：`lib/index.js` 在模块加载时预构建标准 guidance、PTC guidance 及 PTC×两种宿主进度提醒的组合，systemPrompt 每次只做一次 `isPtc` 判定；宿主原生进度探测仍每轮实时执行，未跨轮缓存。`lib/anchor-text.js` 预构建标准/PTC 静态规则锚正文，运行时只拼轮次头与 `prevNote`；`lib/format-guards.js` 的 `openingFormatIssues` 复用规范化后的 `lines` 与已解析的 `cells`，不再对同一文本重复 replace/split、对同一表格行重复 `tableCells`；`lib/turn-anchor.js` 的 pre-step 对同一 `decision.messages` 数组复用 `isFinalRepairPending` 结果，插入委派锚产生新数组后自然重算。字符预算与用户可见输出均不变（`guidanceStd 1593`、`guidancePtc 1860`、`anchorStd 1327`、`anchorPtc 1595`、`anchorPrev 1366` 等实测值仍成立），因此本轮不声称减少注入 token；收益仅为每次生成/审阅的 CPU 与临时分配。临时脚本对改前快照比对 82 个样本全文一致（`node ... --verify` exit 0）；同一临时脚本的微基准中位（本机 Node）：PTC guidance+fallback 324.1→10.6 ns、标准 guidance 260.7→13.1 ns、PTC anchor+prev 389.2→17.1 ns、标准 anchor 332.3→18.7 ns。格式检查另用 HEAD 临时副本对照同一样本（中位）：合规开工表约 9317→4341 ns、缺横幅样例约 7193→4251 ns；finalFormatIssues 在 1065–1155 ns 基本持平（本轮未优化其路径）。微基准只证明该路径常数开销下降，不等同真实会话墙钟提速；新增缓存内容稳定与 CRLF 解析等价测试后共 94 项，`node tools/ci/check.mjs` exit 0。
 
 ## 0.3.8 实测基线与会话统计（2026-12-26）
+
+> 0.3.8 历史快照；0.4.0（2026-12-26）批次已上调 guidanceStd/Ptc、anchorStd/Ptc/Prev、persona 与 SKILL 预算，当前上限以 `lib/anchor-text.js` 的 `PROMPT_BUDGETS` 为准（2026-12-27 实测：guidanceStd 1593、guidancePtc 1860、persona 395、anchorStd 1327、anchorPtc 1595、anchorPrev 1366、skillRaw 5614、skillBody 5529，94/94 项通过）。
 
 - 复核口径：下表由 `node --input-type=module` 动态导入 `lib/anchor-text.js`、`lib/index.js`、`lib/format-guards.js`，并从 `cordis.patch.yml` / `skills/workflow-gate/SKILL.md` 按 `tests/prompt-budget.test.mjs` 的公式量出（JS `String.length`、LF）；预算键集与实测键集逐键一致。
 
@@ -86,7 +88,7 @@ SKILL 字面逐字契约（2026-12-25；2026-12-26 更新）：`lib/anchor-text.
 
 - workflow-gate 的宿主行在顶层全局注册，选择 `deep-ptc` 会话仍会收到提示摘要、每轮规则锚与 `turn-stopping`；它自带的 preset 是独立的「三段式工作流门面」，不等于 Deep PTC。
 - `lib/ptc.js` 导出宿主 `Config`（`@deepseek-ai/schemastery` 可选 peer）：`deepPtcAdaptation` 默认 `true`、声明 `.volatile()` 热更新。`deepPtcAdaptationEnabled()` 读字段，`isDeepPtcSession()` 先问 `agentPresets.presetForSession(session)`，无结果再读 `session.header.agentPreset`，命中 `deep-ptc` 才启用适配。
-- 开关开启且当前会话是 `deep-ptc` 时：提示摘要换用 PTC 专用进度口径并追加 `PTC_ADAPTATION_RULE`；每轮规则锚也追加同一约束：唯一直接入口是 `run_code`，四件套后的首个 tool call 就是它，程序内先 `await tools.todo_write(...)`，其他用 `tools.*`；`turn-anchor` 保留 step 1 规则锚与最终答复门禁，但 step≥2 不再追加本插件进度锚，交给 Deep PTC 原生提醒（委派复查锚独立于进度锚，按 §3 步点（前 18 步每 3 步、之后每 20 步）照投）；复述泄漏的续轮文案要求直接发真实的 `run_code`。
+- 开关开启且当前会话是 `deep-ptc` 时：提示摘要换用 PTC 专用进度口径并追加 `PTC_ADAPTATION_RULE`；每轮规则锚也追加同一约束：唯一直接入口是 `run_code`，四件套后的首个 tool call 就是它，程序内先 `await tools.todo_write(...)`，其他用 `tools.*`；`turn-anchor` 保留 step 1 规则锚与最终答复门禁，但 step≥2 不再追加本插件进度锚，交给 Deep PTC 原生提醒（委派复查锚独立于进度锚，按 §3 步点（前 18 步每 6 步、之后每 30 步；2026-12-27 对码）照投）；复述泄漏的续轮文案要求直接发真实的 `run_code`。
 - 预设主从（2026-12-16）：Deep PTC 适配开启且当前会话是 `deep-ptc` 时，`lib/index.js` 的 `workflowAuthorityFor({ deepPtc: true })` 在 order 10250 的授权段里只追加 `DEEP_PTC_PRIMARY_TEXT`（用户判断权与口令已于 2026-12-17 归位宿主 USER.md，插件不再给 `AUTHORITY_TEXT`）：workflow-gate 的流程、格式、判断权与委派规则为主，Deep PTC 的 persona 与工具说明为辅；Deep PTC 的 `run_code`/todo/skills/子代理/present/执行环境能力与不冲突纪律继续适用。明确让位的通用默认包括 `Plan by expected size` 的「>20 分钟先给计划并等批准」、`Understand what the user really wants` 的「不确定就问/早问/列选项/指令冲突先问谁赢」以及动手前先征求批准的建议；显式 `/plan` 仍按 plan mode，提问卡/确认卡只用于四类例外（偏好、不可逆、缺密钥、watchdog/常驻重启），已授权范围不重问。`lib/anchor-text.js` 的 `PTC_ADAPTATION_RULE` 同步加一句「workflow-gate 规则为主、Deep PTC persona 为辅，冲突以 workflow-gate 与 USER.md 为准，显式 /plan 除外」，随 guidance 与每轮规则锚进入 `deep-ptc` 会话。非 `deep-ptc` 与关闭适配时不追加 `DEEP_PTC_PRIMARY_TEXT`（用户判断权与口令由宿主 USER.md 承载，插件不注入）。`tests/ptc-adaptation.test.mjs` 新增主从/作用域/关闭适配回归；实测 guidancePtc 1739→1821（上限 1830）、anchorPtc 1318→1400（1410）、ptcRule 171→253（260），预算同步上调；CI 48 项全过。
 - 同一开关控制全局 `skills` 运行时注册 `workflow-gate`（`source: runtime`，内容读自 `skills/workflow-gate/SKILL.md`），监听 `loader/volatile-update` 动态注册/撤销。Deep PTC 因而能在目录发现并加载完整规则；workflow-gate preset 原有的 scoped `skill-filesystem` 继续保留，按作用域覆盖。关闭时撤销全局注册并回退普通提示、进度锚与通用续轮文案；非 `deep-ptc` 会话不受影响。
 - Web 设置页在 `client.js`：`ctx.locale` 注册中英文字典，`ctx.configForms.get('workflow-gate')` 订阅配置，`whileServed` 时通过 `settings.section` 注册「三段式工作流」页；开关用 `form.mutate([{op: 'set', path: ['deepPtcAdaptation'], value}], revision)` 原子保存，由宿主写 profile，插件不自行改 `cordis.patch.yml`；插件行在 Plugins 页可打开同一配置。
@@ -98,7 +100,7 @@ SKILL 字面逐字契约（2026-12-25；2026-12-26 更新）：`lib/anchor-text.
 - 正本在 `skills/workflow-gate/SKILL.md` §5：写最终答复前对一遍——把「做完的标志」与用户本轮原话逐条比对验证证据，每条结论/改动须有本轮回读或命令撑住；有缺口就补做或标 `[待补: …]`，不把未验证写成已完成。长任务触发压缩后开工表与原请求会被折进摘要：交付前按记忆指针复核（`正本 X【N】` 类指针会漂，grep 确认所指文件/行号），证据不足的指针不写进结论。
 - 定位：这是补「过程合规已饱和、语义闭环是缺口」——G1–G5 与格式门禁管「过程长得对不对」，本规则管「用户这次要的事是不是真做完了」。方向 2「取证事实卡」经复核已在 §3/GUIDANCE 落地，不重复；方向 3 委派步数兜底已覆盖；方向 4 改注入架构风险收益不划算，写取舍不落地。只是提示词级自检，门禁不判语义真假。
 - 规则锚（`lib/anchor-text.js`）、GUIDANCE（`lib/index.js`）各补同义短句「交付前对账：做完的标志逐条比对原请求与验证证据，缺口标 [待补]，压缩后复核记忆指针」，共用 needle「交付前对账/做完的标志/记忆指针」；persona 因预算极小不动。tests/anchor-text.test.mjs 新增回归测试与 RULES_INVARIANTS 一条（persona=null）。
-- 验证（2026-12-18 历史记录）：当时 `node tools/ci/check.mjs` exit 0；该日预算与测试计数已被后续版本取代，当前值见 0.3.8 基线（86/86）。
+- 验证（2026-12-18 历史记录）：当时 `node tools/ci/check.mjs` exit 0；该日预算与测试计数已被后续版本取代，当前值以 `PROMPT_BUDGETS` 与 `node tools/ci/check.mjs` 实测为准（2026-12-27：94/94）。
 
 ## 「边界/未验证」口径
 
@@ -195,5 +197,5 @@ SKILL 字面逐字契约（2026-12-25；2026-12-26 更新）：`lib/anchor-text.
 ## 兼容与验证
 
 - 要求 DSH `>=0.3.0-rc.2 <0.5.0-0`；无第三方运行时依赖（设置 schema 仅用可选宿主 peer `@deepseek-ai/schemastery`），仓库检查用 Node 22+ 执行 `npm run check`。
-- 检查覆盖：全部 `.mjs` 与 `.js` 的 `node --check`、跨 `lib/*.js` 导出重名（`tools/ci/check.mjs` 的 `findDuplicateExports()`，并由 `exportScanSelfTest()` 的 15 条纯字符串用例自检）、README 10 节与 80–110 行、绝对链接、相对 Markdown 链接可解析、docs 索引无孤儿、必需文件与资产、`cordis.patch.yml` 关键行、persona/骨架/不可逆判据对齐、本地绝对路径扫描；测试由 `TEST_FILES` 自动发现 `tests/*.test.mjs` 并运行全部，当前 11 个文件 92 项。
+- 检查覆盖：全部 `.mjs` 与 `.js` 的 `node --check`、跨 `lib/*.js` 导出重名（`tools/ci/check.mjs` 的 `findDuplicateExports()`，并由 `exportScanSelfTest()` 的 15 条纯字符串用例自检）、README 10 节与 80–110 行、绝对链接、相对 Markdown 链接可解析、docs 索引无孤儿、必需文件与资产、`cordis.patch.yml` 关键行、persona/骨架/不可逆判据对齐、本地绝对路径扫描；测试由 `TEST_FILES` 自动发现 `tests/*.test.mjs` 并运行全部，当前 11 个文件 94 项（2026-12-27 实测）。
 - 本地 bundle 加载步骤见 README「安装」；卸载时移除 bundle 并新建会话即可。

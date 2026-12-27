@@ -225,7 +225,7 @@ test('pre-final reconciliation and compressed pointer recheck are required on ev
 // ── 四副本收敛：规则要点清单驱动的一致性安全网 ─────────────────────────
 // 每条规则要点是机器可读正本；四个注入面（skill 正本 / 提示摘要 / 每轮规则锚 / persona）
 // 各自措辞与长度不同，但必须都能被清单里的 needle 命中。改规则时改清单 + 各面，本测试兜底防漂移。
-// persona 预算极小（365/365）且只负责少数要点，值为 null 表示该条不约束 persona。
+// persona 预算极小（395/395）且只负责少数要点，值为 null 表示该条不约束 persona。
 const RULES_INVARIANTS = [
   { id: 'G1-G5 编号可追溯', surfaces: {
     skill: GATE_IDS,
