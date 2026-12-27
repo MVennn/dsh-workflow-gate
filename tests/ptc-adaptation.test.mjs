@@ -30,16 +30,56 @@ function messageText(message) {
   return (message?.content || []).filter(block => block.type === 'text').map(block => block.text).join('\n');
 }
 
+function promptLayer(sectionNames = []) {
+  return { sections: new Map(sectionNames.map(name => [name, [{ definition: { name } }]])) };
+}
+
+function scopedSystemPrompt({ global = [], layersByScope = new Map(), committed = [] } = {}) {
+  const admissionCalls = [];
+  return {
+    admissionCalls,
+    systemPrompt: {
+      getSectionOrder: name => name === 'behavior:progress-updates' ? 100 : undefined,
+      admission: {
+        stateOf(...args) {
+          admissionCalls.push(args);
+          return { sections: committed.map(name => ({ name })) };
+        },
+      },
+      layers: {
+        global: promptLayer(global),
+        chainLayers(scope) { return layersByScope.get(scope) ?? []; },
+      },
+    },
+  };
+}
+
 function makeHarness(enabled = true, nativeProgress = false) {
   let flag = enabled;
   const handlers = new Map();
   const effects = [];
   const skills = new Map();
   const sections = new Map();
+  const promptLayers = new Map();
+  const systemPrompt = {
+    getSectionOrder: name => name === 'behavior:progress-updates' ? 100 : undefined,
+    admission: { stateOf() { throw new Error('registration detection must not call admission.stateOf()'); } },
+    layers: {
+      global: promptLayer(),
+      chainLayers(agent) {
+        if (!agent) return [];
+        if (!promptLayers.has(agent)) {
+          const preset = agent.session?.preset;
+          promptLayers.set(agent, [promptLayer(nativeProgress === true || nativeProgress === preset ? ['behavior:progress-updates'] : [])]);
+        }
+        return promptLayers.get(agent);
+      },
+    },
+  };
   const ctx = {
     get(name) {
       if (name === 'agentPresets') return { presetForSession: session => session?.preset };
-      if (name === 'systemPrompt') return nativeProgress ? { getSectionOrder: n => n === 'behavior:progress-updates' ? 100 : undefined, admission: { stateOf: () => ({ sections: [{ name: 'behavior:progress-updates' }] }) } } : undefined;
+      if (name === 'systemPrompt') return nativeProgress ? systemPrompt : undefined;
       return undefined;
     },
     on(type, handler) {
@@ -61,7 +101,10 @@ function makeHarness(enabled = true, nativeProgress = false) {
   apply(ctx, config);
   return {
     skill() { return skills.get('workflow-gate'); },
-    sectionText(session) { return [...sections.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(spec => spec.text({ agent: { session } })).join('\n'); },
+    sectionText(session) {
+      const agent = { session };
+      return [...sections.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(spec => spec.text({ agent, session, scope: agent })).join('\n');
+    },
     sectionOrder(name) { return sections.get(name)?.order; },
     set(value) { flag = value; for (const handler of handlers.get('loader/volatile-update') || []) handler(); },
     emit(type, ...args) { for (const handler of handlers.get(type) || []) handler(...args); },
@@ -82,8 +125,22 @@ test('PTC detector and option reader are defensive', () => {
   assert.equal(isDeepPtcSession({ get() { throw new Error('service missing'); } }, { header: { agentPreset: 'deep-ptc' } }), true);
   assert.equal(isDeepPtcSession({}, null), false);
   assert.equal(isDeepPtcSession(undefined, { header: {} }), false);
-  assert.equal(hasNativeProgressReminder({ get: () => ({ getSectionOrder: n => n === 'behavior:progress-updates' ? 100 : undefined, admission: { stateOf: () => ({ sections: [{ name: 'behavior:progress-updates' }] }) } }) }), true);
-  assert.equal(hasNativeProgressReminder({ get: () => ({ getSectionOrder: n => n === 'behavior:progress-updates' ? 100 : undefined, admission: { stateOf: () => ({ sections: [] }) } }) }), false);
+  const deepAgent = { session: { id: 'deep', preset: 'deep-ptc' } };
+  const standardAgent = { session: { id: 'standard', preset: 'standard' } };
+  const withPrompt = systemPrompt => ({ get: name => name === 'systemPrompt' ? systemPrompt : undefined });
+  const scoped = scopedSystemPrompt({
+    layersByScope: new Map([[deepAgent, [promptLayer(['behavior:progress-updates'])]]]),
+    committed: ['behavior:progress-updates'],
+  });
+  assert.equal(hasNativeProgressReminder(withPrompt(scoped.systemPrompt), deepAgent), true, 'live preset scope registration counts as native progress');
+  assert.equal(hasNativeProgressReminder(withPrompt(scoped.systemPrompt), standardAgent), false, 'another preset scope and stale committed admission do not count');
+  assert.equal(hasNativeProgressReminder(withPrompt(scoped.systemPrompt)), false, 'without an agent only global registrations are visible');
+  assert.equal(scoped.admissionCalls.length, 0, 'registration detection never reads committed admission state');
+  assert.equal(hasNativeProgressReminder(withPrompt(scopedSystemPrompt({ global: ['behavior:progress-updates'] }).systemPrompt), standardAgent), true, 'global registration is visible to every scope');
+  const disposed = { sections: new Map([['behavior:progress-updates', [{ definition: { name: 'behavior:progress-updates' }, disposedAt: 7 }]]]) };
+  const disposedOnly = scopedSystemPrompt({ layersByScope: new Map([[standardAgent, [disposed]]]) });
+  assert.equal(hasNativeProgressReminder(withPrompt(disposedOnly.systemPrompt), standardAgent), false, 'disposed registrations are not live');
+  assert.equal(hasNativeProgressReminder(withPrompt({ admission: { stateOf: () => ({ sections: [{ name: 'behavior:progress-updates' }] }) } }), deepAgent), false, 'no layer registry means no live native registration');
   assert.equal(hasNativeProgressReminder({ get: () => { throw new Error('missing'); } }), false);
   assert.equal(deepPtcAdaptationEnabled(undefined), true);
   assert.equal(deepPtcAdaptationEnabled({ deepPtcAdaptation: true }), true);
@@ -156,8 +213,8 @@ test('host switch controls the runtime skill and PTC hook behavior live', async 
   harness.dispose();
 });
 
-test('0.4 native progress-updates takes over the PTC progress anchor when detected', async () => {
-  const harness = makeHarness(true, true);
+test('0.4 native progress-updates takes over the matching PTC progress scope when detected', async () => {
+  const harness = makeHarness(true, 'deep-ptc');
   const ptc = { id: 'p-native', preset: 'deep-ptc' };
   assert.match(harness.sectionText(ptc), /已探测到原生 behavior:progress-updates/);
   const p1 = await harness.pre({ session: ptc }, 1, [{ role: 'user', content: '执行任务' }]);
@@ -165,6 +222,14 @@ test('0.4 native progress-updates takes over the PTC progress anchor when detect
   const p2 = await harness.pre({ session: ptc }, 2, pBase);
   assert.equal(p2.messages.length, pBase.length, 'native progress-updates takes over; no duplicate plugin anchor');
   harness.dispose();
+  const unrelated = makeHarness(true, 'workflow-gate');
+  const ptcFallback = { id: 'p-fallback', preset: 'deep-ptc' };
+  assert.match(unrelated.sectionText(ptcFallback), /未启用原生 progress-updates，回退本插件内置进度锚/);
+  const f1 = await unrelated.pre({ session: ptcFallback }, 1, [{ role: 'user', content: '执行任务' }]);
+  const fBase = [...f1.messages, { role: 'assistant', content: [{ type: 'text', text: '已取得事实。' }] }];
+  const f2 = await unrelated.pre({ session: ptcFallback }, 2, fBase);
+  assert.equal(f2.messages.at(-1).source.kind, 'plugin:workflow-gate:progress', 'progress registered in another preset must not silence this PTC scope');
+  unrelated.dispose();
 });
 
 test('PTC continuation asks for one real run_code program containing tools.todo_write', () => {
