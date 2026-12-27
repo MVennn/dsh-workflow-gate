@@ -6,7 +6,7 @@
 
   <p>给 DSH 会话装上一套三段式工作门面：开工复述、进度句、最终答复。</p>
 
-  <p><a href="https://github.com/MVennn/dsh-workflow-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MVennn/dsh-workflow-gate/ci.yml?branch=main" alt="CI"></a> <a href="https://github.com/MVennn/dsh-workflow-gate/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MVennn/dsh-workflow-gate" alt="License"></a> <img src="https://img.shields.io/badge/DSH-0.3.0--rc.2%20%7C%200.4-4f46e5" alt="DSH 0.3.0-rc.2 | 0.4"> <img src="https://img.shields.io/badge/version-0.4.0-16a34a" alt="version 0.4.0"></p>
+  <p><a href="https://github.com/MVennn/dsh-workflow-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MVennn/dsh-workflow-gate/ci.yml?branch=main" alt="CI"></a> <a href="https://github.com/MVennn/dsh-workflow-gate/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MVennn/dsh-workflow-gate" alt="License"></a> <img src="https://img.shields.io/badge/DSH-0.3.0--rc.2%20%7C%200.4-4f46e5" alt="DSH 0.3.0-rc.2 | 0.4"> <img src="https://img.shields.io/badge/version-0.4.1-16a34a" alt="version 0.4.1"></p>
 </div>
 
 ## 这是什么
@@ -22,7 +22,7 @@ dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名�
 - Windows、macOS 或 Linux 上的 DSH 桌面端或 Web 端。
 - 本地运行仓库检查需要 Node 22+；不需要安装 npm 运行依赖。
 - 预设只引用 DSH 内置插件行，不依赖外部插件包。
-- 当前支持级别：已在 DSH 0.3.0-rc.2 与 0.4.0-alpha.1 上完成静态校验；真实会话加载仍建议先在测试 profile 验证。
+- 当前支持级别：已在 DSH 0.3.0-rc.2 与 0.4.0-rc.1 上完成接口与静态校验，0.4.0-rc.1 已在本机 profile 加载本地 bundle；真实会话注入仍建议先在测试 profile 验证。
 
 ## 安装
 
@@ -49,7 +49,7 @@ dsh-workflow-gate 是 DSH 的本地 bundle，为当前 profile 增加一个名�
 - 委派由 AI 按收益判断，不设默认或数量阈值：有真正独立可验收的分片、可并行的成批只读取证，或独立审查/多视角/跨轮调研确有价值时再派；小任务、强依赖不可拆、写域重叠或自己做更快时直做。委派格仍写 派/不派，派时沿用一事一主分工表、同写文件单写者和任务书要求。委派格必须当场写 `派：<首个子任务>` 或 `不派：<原因+对象>`，「先看主线再考虑/待定」会被开工表格式门禁打回；开工时的 `不派` 只代表当时可见信息下的结论。同一轮前 18 步每 6 步、之后每 30 步（第 48、78… 步）插件还会投「委派复查锚」（前 18 步完整版、后段短版）：按已拿到的事实回看，把可拆的只读取证/独立审查分出去加速：出现真正独立可验收/可并行的新分片就当场派（同样走 todo 派发/验收项、分工表与一事一主，已派不重派），并顺带复核开工表「最大假设」是否仍成立；没有就照常继续；复查不重发开工复述、不回改开工表，开工复述仍只发一次。
 - 规则是公开、无个人化路径的净室实现；宿主没有对应工具时降级为自检，不伪造工具。
 - 完成即确认：每完成一个 todo 小任务立刻 `todo_write` 标 completed 并推进下一项，不攒到收尾；SKILL、提示摘要、每轮规则锚与 persona 仍都写明，进度锚自 0.3.8 起不再逐轮重复这句，宿主 todo 过期提醒（4 步）兜底。
-- Deep PTC 适配默认开启，可在「插件 → 三段式工作流门面 → 配置」或「设置 → 三段式工作流」的「Deep PTC 模式适配」开关关闭。开启时仅在 `deep-ptc` 会话（含 0.4 的 `deep-ptc:*`）：注册全局 `workflow-gate` 技能、提示通过一条 `run_code` 包住 `await tools.todo_write(...)` 等工具调用、规则锚追加 PTC 约束（含「记忆快照≠证据」）；按宿主 `progress-updates` 探测结果决定由原生提醒接管还是回退本插件进度锚（委派复查锚独立于进度锚，开启适配时仍按步投递）；关闭后回退普通文案与进度锚，非 `deep-ptc` 会话不受影响。
+- Deep PTC 适配默认开启，可在「插件 → 三段式工作流门面 → 配置」或「设置 → 三段式工作流」的「Deep PTC 模式适配」开关关闭。开启时仅在 `deep-ptc` 会话（含 0.4 的 `deep-ptc:*`）：注册全局 `workflow-gate` 技能、提示通过一条 `run_code` 包住 `await tools.todo_write(...)` 等工具调用、规则锚追加 PTC 约束（含「记忆快照≠证据」）；按宿主 `progress-updates` 探测结果决定由原生提醒接管还是回退本插件进度锚（委派复查锚独立于进度锚，开启适配时仍按步投递）；0.4.0-rc.1 起探测当前 agent 可见的 global 与 preset/agent scope 层中活跃的 `behavior:progress-updates` 注册，不再读取已提交 admission 投影，其他预设挂载不会误吞当前会话的内置进度锚；关闭后回退普通文案与进度锚，非 `deep-ptc` 会话不受影响。
 - 预设主从（2026-12-16）：Deep PTC 适配开启时，order 10250 的授权段会对 `deep-ptc` 会话追加「workflow-gate 为主、Deep PTC 为辅」的优先声明——流程、格式、判断权、委派按 workflow-gate，Deep PTC 的 run_code/todo/skills/子代理/present/环境能力与不冲突纪律照用；Deep PTC persona 里「大任务先给计划等批准」「不确定先问/列选项/指令冲突问谁赢」等默认让位，显式 `/plan` 仍按 plan mode，提问卡/确认卡只用于四类例外；PTC 专用规则与每轮规则锚同步带一句主从提示。非 `deep-ptc` 不追加，关适配时不追加。
 - 会话级统计（0.3.8）：`lib/turn-anchor.js` 导出 `workflowGateStats(sessionId)`，并由 `lib/index.js:9` 再导出；`package.json` 的 `exports["."]` 指向 `./lib/index.js`，可直接从包根入口 `import { workflowGateStats } from 'dsh-workflow-gate'`（仓内/宿主源码也可相对导入 `./lib/turn-anchor.js`，但 package exports 不暴露该子路径）。返回冻结的只读计数快照（无参时按 `String(sessionKey)` 返回全部会话）；`turnCount` 是已分配的新轮锚数，`openingAuditCount` / `openingIssueCount` 是问题开工审计次数 / issues 条数合计，`openingRepairCount` / `finalRepairCount` 是分别通过每轮预算并发起开工 / 最终格式修正回注的次数（超预算不计，不保证宿主投递结果）；`delegationRecheckCount`（0.4.0 起）是发起委派复查锚的次数（同一步去重、不重复计）；`progressAnchorCount` 是发起进度锚的次数（0.4.0 起）；委派工具事件（`tool/call` 或 PTC 派发的 subagent/task 名）会让委派复查锚静默 15 步；`ctx.agents.list()` 有 status==='running' 的子代理（parentSession 为本会话）或 `ctx.jobs.list()` 有 running/stopping 时，turn-stopping 跳过 G5 校验（中间态）。累计只存于宿主进程内存（普通 `Map`，**无 200 键上限、无 FIFO 淘汰**），`turn/end` 清理本轮状态；仅当该会话已有统计对象（`sessionStats.has(key)`）时，经宿主 logger 本地打 `[workflow-gate] stats` + JSON，无外传；目前没有 A/B 数据，提速与完成度收益靠这些计数观测。
 - 提示分层与有意重复：完整口径仅在 `skills/workflow-gate/SKILL.md`，但并非零重复——`完成即确认` 等关键约束仍同时出现在 SKILL、全局 guidance、每轮规则锚与 persona 四处，开工表字面也由这四处共用，作为近位约束与入口的有意冗余。0.3.8 去掉了 `progressText` 每步重复的 TODO 确认句，并删除 `lib/anchor-text.js` 中与 `lib/format-guards.js` 重复的旧格式守卫副本（该文件 203→73 行）；Deep PTC runtime 注册只注入去 frontmatter 的正文，条件修正文案只给必要诊断与可执行下一步。

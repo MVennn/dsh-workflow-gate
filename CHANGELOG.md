@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-27
+
+- 适配 DSH 0.4.0-rc.1 的原生进度提醒探测（2026-12-27）：`lib/index.js` 的 `hasNativeProgressReminder(ctx, agent)` 不再用无参 `admission.stateOf()`（0.4 的 `stateOf(session)` 只读已提交投影、不在注册态），改为读 `systemPrompt.layers.global` 与 `layers.chainLayers(agent)` 中活跃的 `behavior:progress-updates` 注册；section 文本回调与 `agent/pre-step` 都把当前 agent 传给探测函数，deep-ptc 预设挂载的原生进度提醒现在能正确接管，不再同时追加内置进度锚。`tests/ptc-adaptation.test.mjs` 改为 0.4.0-rc.1 分层 mock，覆盖当前预设 scope 生效、其他预设/已 disposed 注册/仅 admission 投影不误判且不调用 `admission.stateOf()`；README 与 docs/DETAIL 同步。`node tools/ci/check.mjs` exit 0，94/94 通过。
+
 - 内核纯内部性能优化（2026-12-26）：`lib/index.js` 将两套 guidance 与 PTC 宿主进度两种组合预构建，systemPrompt 每次只做一次 PTC 判定后返回常量；`lib/anchor-text.js` 预构建标准/PTC 静态规则锚正文，运行时只拼轮次头与可选注记；`lib/format-guards.js` 的 `openingFormatIssues` 复用规范化后的行与已解析表格单元格，不再重复 replace/split/tableCells；`lib/turn-anchor.js` 在单次 pre-step 内按消息数组引用复用待修正扫描，委派锚插入新数组后仍会重算。逐字对照改前 82 个样本输出全部一致，用户可见规则锚、开工表、进度句、G5 文本与 todo 行为未改；测试维持同一批场景并新增内容稳定与 CRLF 等价断言，共 94 项。微基准（本机 Node，改前→改后中位）：PTC guidance+回退提醒 324.1→10.6 ns，标准 guidance 260.7→13.1 ns，PTC 规则锚+prevNote 389.2→17.1 ns，标准规则锚 332.3→18.7 ns；草案开工格式检查约 9.3→4.3 µs。`node tools/ci/check.mjs` exit 0。
 
 ## [0.4.0] - 2026-12-26
