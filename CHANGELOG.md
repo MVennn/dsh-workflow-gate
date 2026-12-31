@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-31
+
 - 适配 DSH 0.4.1-alpha.1 默认 Agent Mode 与原生 Computer use（2026-12-31）：DSH 0.4.1-alpha.1 将默认 Agent Mode 切到内置 `ptc` 预设，并把原生 Computer use 改为按 preset 挂载。`cordis.patch.yml` 的 `workflow-gate` 预设增 `tool-cua`（`@deepseek-ai/dsh-tool-cua`，`config.exposedTool: cua_run_code`）以恢复自定义预设的 cua 能力；`lib/ptc.js` 新增 `PTC_PRESET`、`sessionPreset()`、`matchesPreset()`、`isPtcSession()`，`isDeepPtcSession()` 只认 `deep-ptc`（含 `deep-ptc:*`），`isPtcSession()` 同时认 0.4.1 默认的 `ptc`（含 `ptc:*`）。`lib/index.js` 的 guidance、运行时技能与 `turn-anchor` 进度接管改用 `isPtcSession()`，`deep-ptc` 专属授权段仍只按 `isDeepPtcSession()` 判定；`PTC_ADAPTATION_RULE` 中「Deep PTC persona 为辅」改为「宿主 PTC persona 为辅」；`package.json` 的 `engines.dsh` 提为 `>=0.4.1-alpha.1 <0.5.0-0`。`tests/ptc-adaptation.test.mjs` 新增内置 `ptc` 预设用例（`ptc:plan` 匹配、`ptc-plan`/`standard`/`minimal` 不误判、原生进度接管与回退两条路径）；`lib/anchor-text.js` 的 `PROMPT_BUDGETS` 按 SKILL 变更上调 `skillRaw` 5614→5711、`skillBody` 5529→5626（+97），`tools/ci/check.mjs` 的 engines 断言与 patch 契约同步。`node tools/ci/check.mjs` exit 0，95/95 通过。
 
 ## [0.4.1] - 2026-12-27
