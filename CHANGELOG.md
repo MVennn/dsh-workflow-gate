@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 适配 DSH 0.4.1-alpha.1 默认 Agent Mode 与原生 Computer use（2026-12-31）：DSH 0.4.1-alpha.1 将默认 Agent Mode 切到内置 `ptc` 预设，并把原生 Computer use 改为按 preset 挂载。`cordis.patch.yml` 的 `workflow-gate` 预设增 `tool-cua`（`@deepseek-ai/dsh-tool-cua`，`config.exposedTool: cua_run_code`）以恢复自定义预设的 cua 能力；`lib/ptc.js` 新增 `PTC_PRESET`、`sessionPreset()`、`matchesPreset()`、`isPtcSession()`，`isDeepPtcSession()` 只认 `deep-ptc`（含 `deep-ptc:*`），`isPtcSession()` 同时认 0.4.1 默认的 `ptc`（含 `ptc:*`）。`lib/index.js` 的 guidance、运行时技能与 `turn-anchor` 进度接管改用 `isPtcSession()`，`deep-ptc` 专属授权段仍只按 `isDeepPtcSession()` 判定；`PTC_ADAPTATION_RULE` 中「Deep PTC persona 为辅」改为「宿主 PTC persona 为辅」；`package.json` 的 `engines.dsh` 提为 `>=0.4.1-alpha.1 <0.5.0-0`。`tests/ptc-adaptation.test.mjs` 新增内置 `ptc` 预设用例（`ptc:plan` 匹配、`ptc-plan`/`standard`/`minimal` 不误判、原生进度接管与回退两条路径）；`lib/anchor-text.js` 的 `PROMPT_BUDGETS` 按 SKILL 变更上调 `skillRaw` 5614→5711、`skillBody` 5529→5626（+97），`tools/ci/check.mjs` 的 engines 断言与 patch 契约同步。`node tools/ci/check.mjs` exit 0，95/95 通过。
+
 ## [0.4.1] - 2026-12-27
 
 - 适配 DSH 0.4.0-rc.1 的原生进度提醒探测（2026-12-27）：`lib/index.js` 的 `hasNativeProgressReminder(ctx, agent)` 不再用无参 `admission.stateOf()`（0.4 的 `stateOf(session)` 只读已提交投影、不在注册态），改为读 `systemPrompt.layers.global` 与 `layers.chainLayers(agent)` 中活跃的 `behavior:progress-updates` 注册；section 文本回调与 `agent/pre-step` 都把当前 agent 传给探测函数，deep-ptc 预设挂载的原生进度提醒现在能正确接管，不再同时追加内置进度锚。`tests/ptc-adaptation.test.mjs` 改为 0.4.0-rc.1 分层 mock，覆盖当前预设 scope 生效、其他预设/已 disposed 注册/仅 admission 投影不误判且不调用 `admission.stateOf()`；README 与 docs/DETAIL 同步。`node tools/ci/check.mjs` exit 0，94/94 通过。

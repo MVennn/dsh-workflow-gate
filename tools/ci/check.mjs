@@ -611,7 +611,7 @@ export function checkFacade() {
   const pkg = JSON.parse(read("package.json"));
   const pkgChecks = [
     ["name", pkg.name === "dsh-workflow-gate"],
-    ["engines.dsh", pkg.engines && pkg.engines.dsh === ">=0.3.0-rc.2 <0.5.0-0"],
+    ["engines.dsh", pkg.engines && pkg.engines.dsh === ">=0.4.1-alpha.1 <0.5.0-0"],
     ["dsh.bundle.patch", pkg.dsh && pkg.dsh.bundle && pkg.dsh.bundle.patch === "./cordis.patch.yml"],
     ["exports", pkg.exports && pkg.exports["."] === "./lib/index.js"],
     ["exports.client", pkg.exports && pkg.exports["./client"] === "./client.js"],
@@ -622,7 +622,7 @@ export function checkFacade() {
   for (const [name, ok] of pkgChecks) if (!ok) fail("package.json check failed: " + name);
 
   const patch = read("cordis.patch.yml");
-  for (const needle of ["id: workflow-gate", "name: dsh-workflow-gate", "@deepseek-ai/dsh-agent-preset", "id: workflow-gate", "name: '三段式工作流门面'"]) {
+  for (const needle of ["id: workflow-gate", "name: dsh-workflow-gate", "@deepseek-ai/dsh-agent-preset", "id: workflow-gate", "name: '三段式工作流门面'", "id: tool-cua", "name: '@deepseek-ai/dsh-tool-cua'", "exposedTool: cua_run_code"]) {
     if (!patch.includes(needle)) fail("cordis.patch.yml missing: " + needle);
   }
   const patchLines = patch.split(/\r?\n/);

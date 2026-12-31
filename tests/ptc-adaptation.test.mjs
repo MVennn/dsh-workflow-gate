@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { anchorText, PTC_ADAPTATION_RULE } from '../lib/anchor-text.js';
 import { apply, DEEP_PTC_PRIMARY_TEXT, WORKFLOW_GUIDANCE, hasNativeProgressReminder, workflowAuthorityFor, workflowGuidanceFor } from '../lib/index.js';
-import { buildWorkflowGateConfig, deepPtcAdaptationEnabled, isDeepPtcSession } from '../lib/ptc.js';
+import { buildWorkflowGateConfig, deepPtcAdaptationEnabled, isDeepPtcSession, isPtcSession } from '../lib/ptc.js';
 
 const LEAKED_OPENING = [
   '# PTC 会话开工',
@@ -307,11 +307,45 @@ test('deep-ptc sessions get a workflow-first precedence block after the persona 
   assert.ok(deep.includes(DEEP_PTC_PRIMARY_TEXT), 'deep-ptc authority section carries the workflow-first block');
   assert.equal(standard.includes(DEEP_PTC_PRIMARY_TEXT), false, 'preset precedence text is scoped to deep-ptc');
   for (const phrase of ['workflow-gate 的流程、格式、判断权与委派规则为主', 'Deep PTC 的 persona 与工具说明为辅', 'Plan by expected size', 'Understand what the user really wants', '显式 /plan 仍按 plan mode', '已授权范围不重问', '不可逆仅指无备份且无法一句话恢复的破坏', '缓存临时清理/删除不请示']) assert.ok(DEEP_PTC_PRIMARY_TEXT.includes(phrase), phrase);
-  assert.match(PTC_ADAPTATION_RULE, /workflow-gate 规则为主、Deep PTC persona 为辅/);
+  assert.match(PTC_ADAPTATION_RULE, /workflow-gate 规则为主、宿主 PTC persona 为辅/);
   assert.ok(anchorText(1, '', { deepPtc: true }).includes(PTC_ADAPTATION_RULE));
   harness.dispose();
   const disabled = makeHarness(false);
   const off = disabled.sectionText({ preset: 'deep-ptc' });
   assert.equal(off.includes(DEEP_PTC_PRIMARY_TEXT), false, 'turning the Deep PTC adaptation off removes the preset-specific block');
   disabled.dispose();
+});
+
+test('0.4.1 built-in ptc Agent Mode preset is treated as a PTC session without the deep-ptc-only authority block', async () => {
+  for (const preset of ['ptc', 'ptc:plan', 'deep-ptc', 'deep-ptc:fast']) {
+    assert.equal(isPtcSession({ get: () => undefined }, { preset }), true, preset + ' is a PTC-shaped session');
+  }
+  for (const preset of ['standard', 'workflow-gate', 'ptc-plan', 'minimal', '', undefined]) {
+    assert.equal(isPtcSession({ get: () => undefined }, { preset }), false, String(preset) + ' is not a PTC-shaped session');
+  }
+  assert.equal(isDeepPtcSession({ get: () => undefined }, { preset: 'ptc' }), false, 'built-in ptc is not deep-ptc');
+  assert.equal(isPtcSession({ get: () => undefined }, { header: { agentPreset: 'ptc' } }), true, 'stored header fallback still recognizes ptc');
+
+  const harness = makeHarness(true, 'ptc');
+  const builtin = { id: 'ptc-native', preset: 'ptc' };
+  const standard = { id: 'standard', preset: 'standard' };
+  const text = harness.sectionText(builtin);
+  assert.ok(text.includes(PTC_ADAPTATION_RULE), 'built-in ptc gets the PTC adaptation rule');
+  assert.match(text, /已探测到原生 behavior:progress-updates/, 'built-in ptc with native progress-updates hands progress over');
+  assert.equal(text.includes(DEEP_PTC_PRIMARY_TEXT), false, 'authority block stays deep-ptc-only');
+  assert.equal(harness.sectionText(standard).includes(PTC_ADAPTATION_RULE), false, 'standard preset stays on standard guidance');
+  assert.equal(harness.skill()?.name, 'workflow-gate', 'runtime skill is available');
+  const p1 = await harness.pre({ session: builtin }, 1, [{ role: 'user', content: '执行任务' }]);
+  assert.ok(messageText(p1.messages.at(-1)).includes(PTC_ADAPTATION_RULE), 'turn anchor carries PTC adaptation for ptc');
+  const base = [...p1.messages, { role: 'assistant', content: [{ type: 'text', text: '已取得事实。' }] }];
+  const p2 = await harness.pre({ session: builtin }, 2, base);
+  assert.equal(p2.messages.length, base.length, 'native progress-updates takes over; no duplicate plugin anchor');
+  harness.dispose();
+
+  const fallback = makeHarness(true);
+  const noNative = { id: 'ptc-fallback', preset: 'ptc' };
+  assert.match(fallback.sectionText(noNative), /未启用原生 progress-updates，回退本插件内置进度锚/);
+  assert.ok(fallback.sectionText(noNative).includes(PTC_ADAPTATION_RULE));
+  assert.equal(fallback.sectionText(noNative).includes(DEEP_PTC_PRIMARY_TEXT), false);
+  fallback.dispose();
 });

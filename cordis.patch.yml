@@ -1,4 +1,4 @@
-# dsh-workflow-gate bundle patch — DSH >=0.3.0-rc.2
+# dsh-workflow-gate bundle patch — DSH >=0.4.1-alpha.1
 - insert:
     - id: workflow-gate
       name: dsh-workflow-gate
@@ -58,6 +58,17 @@
 
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
+
+          # ── computer use ────────────────────────────────────────────────────────────
+          #
+          # DSH 0.4.1-alpha.1 scopes native Computer use to presets that mount this
+          # row; without it a custom preset silently loses the cua tools. Native
+          # presets expose the standalone cua_run_code tool (built-in ptc uses cua
+          # inside run_code instead).
+          - id: tool-cua
+            name: '@deepseek-ai/dsh-tool-cua'
+            config:
+              exposedTool: cua_run_code
 
           # ── goals ───────────────────────────────────────────────────────────────────
 
