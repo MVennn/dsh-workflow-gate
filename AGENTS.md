@@ -16,7 +16,7 @@ DSH 插件仓：三段式工作流门面（agent preset：开工复述、进度�
 | `tools/ci/check.mjs` | 唯一检查入口（语法、补丁、README 门面、链接、docs 索引、资产、测试） |
 | `tests/` | `node --test` 测试（当前 11 个 `*.test.mjs`，列表见 `package.json` 的 `scripts.test`） |
 | `lib/format-guards.js` | 开工 / 收尾格式纯逻辑与一次性模板回注（格式守卫真本） |
-| `lib/rules-manifest.js` | 门禁编号与语义的唯一来源（G1–G5） |
+| `lib/rules-manifest.js` | G1–G5 的编号、门名与 SKILL 标题锚点的唯一来源（语义正本在 `skills/workflow-gate/SKILL.md`，manifest 不存语义） |
 | `tools/release/market-sync.mjs` | Release 后同步插件市场目录（market sync） |
 | `.github/workflows/ci.yml` | CI：push / PR 上跑 `npm run check` |
 | `.github/workflows/release-market-sync.yml` | Release 发布资产并同步插件市场目录 |
